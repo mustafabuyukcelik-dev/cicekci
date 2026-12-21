@@ -17,11 +17,7 @@ desktop.ini
 .env
 .env.*
 
-# private reference pictures and scratch screenshots
+# private reference pictures and screenshots (kept locally, not published)
 referans/
-shots/tmp/
-shots/tmp-vite.log
+shots/
 
-# full-size per-flower screenshots stay local (≈30 MB); the contact sheets in shots/v3 are committed
-shots/v3/masaustu/
-shots/v3/telefon/
