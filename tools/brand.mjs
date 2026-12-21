@@ -71,7 +71,7 @@ html,body{margin:0;width:1200px;height:630px;background:${BG};overflow:hidden}
 <img class="art" src="data:image/png;base64,${art.toString('base64')}">
 <div class="lock"><div class="mark">${flowerMark({ n: 19, size: 132 })}</div>
 <div><div class="w1">Çiçekçi</div><div class="w2">DÜKKANI</div></div></div>
-<div class="sub">kodla açan çiçekler · el bağlaması buketler</div>`;
+<div class="sub">kodla açan çiçekler · nokta nokta</div>`;
 writeFileSync('shots/tmp/og.html', html);
 await og.goto(pathToFileURL('shots/tmp/og.html').href);
 await og.evaluate(() => document.fonts.ready);

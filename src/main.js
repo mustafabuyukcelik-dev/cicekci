@@ -21,20 +21,6 @@ const flowers = ORDER.map((id) => {
   return modules[key] && { ...modules[key], file: `${id}.js`, source: sources[key] };
 }).filter(Boolean);
 
-const PRODUCTS = {
-  tulips: { name: 'Pembe Lale Buketi', price: 890, text: '13 pembe lale, kraft kâğıt ve saten kurdele ile.' },
-  lilies: { name: 'Işıltılı Lilyumlar', price: 1150, text: 'Mis kokulu pembe lilyumlar; odayı tek başına aydınlatır.' },
-  daisies: { name: 'Papatya Buketi', price: 650, text: 'Beyaz papatyalar, krem kurdele. Sade ve neşeli.' },
-  chrysanthemums: { name: 'Altın Kasımpatı', price: 780, text: 'Sıcak altın tonlarında kasımpatılar, turuncu fiyonk.' },
-  sakura: { name: 'Sakura Buketi', price: 1290, text: 'Pembe kiraz çiçekleri, mor kurdele — dolunay hediyemiz.' },
-  lycoris: { name: 'Mor Likoris', price: 1350, text: 'Mor örümcek zambakları; uzun, kıvrık ercikleriyle gece gibi bir buket.' },
-  redlily: { name: 'Kırmızı Örümcek Zambağı', price: 1250, text: 'Tek uzun saplı kırmızı likoris ve tarladan bir avuç kardeşi.' },
-  lotus: { name: 'Neon Lotus', price: 1450, text: 'Mavi ışıklı lotus, nilüfer yapraklarıyla bir kâse suyun üstünde.' },
-  opal: { name: 'Opal Laleler', price: 1390, text: 'Sedef parıltılı, pastel tonlarda özel seri laleler.' },
-  winter: { name: 'Kış Buketi', price: 1190, text: 'Beyaz güller, kırmızı kuşburnu ve okaliptüs. Sıcacık bir kış.' },
-  heart: { name: '"I Love You" Kalbi', price: 1490, text: 'Pembe güllerden kalp aranjman; "I love you" yazılı kurdelelerle sarılı.' },
-};
-
 const PHASES = { grow: 'saplar büyüyor…', bloom: 'çiçekler açıyor…', idle: 'nefes alıyor', fade: 'sıradaki…' };
 
 const hero = document.getElementById('hero');
@@ -51,7 +37,7 @@ const stage = new Stage(document.getElementById('gl'), document.getElementById('
     capTitle.textContent = mod.meta.title;
     capSub.textContent = mod.meta.caption;
     picker.querySelectorAll('.pick').forEach((p, j) => p.classList.toggle('on', j === i));
-    // keep the active thumbnail in view without scrolling the page
+    // keep the active thumbnail in view
     const on = picker.children[i];
     if (on) picker.scrollTo({ left: on.offsetLeft - (picker.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' });
   },
@@ -79,8 +65,7 @@ let lastSize = '';
 
 function layout(force) {
   const r = stageEl.getBoundingClientRect();
-  // mobile browsers fire resize when the URL bar slides; ignore small height changes
-  const key = `${Math.round(r.width)}x${Math.round(r.height / 60)}`;
+  const key = `${Math.round(r.width)}x${Math.round(r.height)}`;
   if (!force && key === lastSize) return;
   lastSize = key;
   const wide = sideBySide.matches;
@@ -118,9 +103,9 @@ function hideHint() {
 setTimeout(hideHint, 7000);
 
 let touch = null;
-// gestures work anywhere on the hero except the thumbnail strip and links
+// gestures work anywhere on the hero except the thumbnail strip
 hero.addEventListener('pointerdown', (e) => {
-  if (e.target.closest('a, button, nav, .picker')) return;
+  if (e.target.closest('.picker')) return;
   touch = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
 });
 hero.addEventListener('pointerup', (e) => {
@@ -140,39 +125,21 @@ hero.addEventListener('pointerup', (e) => {
 hero.addEventListener('pointercancel', () => (touch = null));
 // keyboard: arrows change flower, space pauses
 window.addEventListener('keydown', (e) => {
-  if (e.target.closest('input, textarea')) return;
-  if (hero.getBoundingClientRect().bottom < 0) return;
   if (e.key === 'ArrowRight') stage.select(stage.index + 1);
   else if (e.key === 'ArrowLeft') stage.select(stage.index - 1);
-  else if (e.key === ' ' && window.scrollY < hero.offsetHeight / 2) { e.preventDefault(); setPaused(!paused); }
-});
-
-// ---------------- hamburger menu ----------------
-const menuBtn = hero.querySelector('.menu-btn');
-const nav = hero.querySelector('#site-nav');
-function setMenu(open) {
-  nav.classList.toggle('open', open);
-  menuBtn.setAttribute('aria-expanded', String(open));
-  menuBtn.setAttribute('aria-label', open ? 'Menüyü kapat' : 'Menüyü aç');
-}
-menuBtn.addEventListener('click', () => setMenu(!nav.classList.contains('open')));
-nav.addEventListener('click', (e) => e.target.closest('a') && setMenu(false));
-document.addEventListener('pointerdown', (e) => {
-  if (nav.classList.contains('open') && !e.target.closest('.brand')) setMenu(false);
+  else if (e.key === ' ') { e.preventDefault(); setPaused(!paused); }
 });
 
 // ---------------- render loop ----------------
 let last = performance.now();
-let visible = true;
-new IntersectionObserver(([e]) => (visible = e.isIntersecting)).observe(hero);
 document.addEventListener('visibilitychange', () => (last = performance.now()));
 let slowFrames = 0;
 
 function loop(now) {
   const dt = (now - last) / 1000;
   last = now;
-  // nothing is drawn while the hero is off-screen, the tab is hidden or the user paused
-  if (visible && !document.hidden && !paused) {
+  // nothing is drawn while the tab is hidden or the user paused
+  if (!document.hidden && !paused) {
     const t0 = performance.now();
     stage.frame(dt);
     const ms = performance.now() - t0;
@@ -200,29 +167,7 @@ if (params.has('freeze')) {
   stage.frame(0);
 }
 
-// ---------------- shop cards ----------------
-const grid = document.getElementById('products');
-const cardCanvases = [];
-flowers.forEach((f, i) => {
-  const p = PRODUCTS[f.meta.id] || { name: f.meta.title, price: 900, text: '' };
-  const el = document.createElement('article');
-  el.className = 'card';
-  el.innerHTML = `
-    <div class="img" title="Vitrinde izle"><canvas width="480" height="600"></canvas><span class="watch">▶ kodla izle</span></div>
-    <div class="body">
-      <h3>${p.name}</h3>
-      <p>${p.text}</p>
-      <div class="row"><span class="price">${p.price.toLocaleString('tr-TR')} ₺</span>
-      <a class="btn" href="#iletisim">Sipariş ver</a></div>
-    </div>`;
-  el.querySelector('.img').onclick = () => {
-    stage.select(i);
-    hero.scrollIntoView({ behavior: 'smooth' });
-  };
-  grid.appendChild(el);
-  cardCanvases.push(el.querySelector('canvas'));
-});
-
+// ---------------- thumbnails ----------------
 // render still snapshots one by one when the browser is idle
 const snapCanvas = document.createElement('canvas');
 snapCanvas.width = 480;
@@ -235,7 +180,6 @@ function renderSnap(i) {
   try {
     snapGPU = snapGPU || new GPU(snapCanvas, { preserve: true });
     snapshot(flowers[i], snapGPU, snapRas, 120, 150, 4);
-    cardCanvases[i].getContext('2d').drawImage(snapCanvas, 0, 0);
     const t = picker.children[i]?.querySelector('canvas');
     t?.getContext('2d').drawImage(snapCanvas, 40, 20, 400, 467, 0, 0, 96, 112);
   } catch (err) {

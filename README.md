@@ -1,6 +1,7 @@
 # Çiçekçi Dükkanı
 
-Tamamen kodla, nokta nokta çizilen çiçeklerle açılan bir çiçekçi sitesi (Vite + saf JS).
+Tamamen kodla, nokta nokta çizilen çiçeklerden oluşan tam ekran bir galeri (Vite + saf JS).
+Yalnızca görsel amaçlıdır: tek ekran, sayfa kaydırması yok.
 
 ```sh
 npm install
@@ -18,9 +19,9 @@ npm run build    # dist/ klasörüne üretim çıktısı
 
 - `npm run dev` sunucuyu ağa açar (`vite --host`); terminalde yazan **Network** adresini telefondan açın. Windows Güvenlik Duvarı sorarsa "Özel ağlar" için izin verin.
 - Vitrinde sola/sağa kaydırma çiçeği değiştirir, dokunmak durdurur/devam ettirir (klavyede ← → ve boşluk).
-- Telefonlarda piksel oranı 1.5 ile sınırlı; kareler yavaşlarsa hücreler otomatik büyür. Vitrin ekranda değilken veya sekme gizliyken çizim durur.
+- Telefonlarda piksel oranı 1.5 ile sınırlı; kareler yavaşlarsa hücreler otomatik büyür. Duraklatıldığında veya sekme gizliyken çizim durur.
 - Ana ekrana eklenebilir (manifest + simgeler `public/` içinde).
-- `node tools/mobile.mjs` — 360x780, 390x844, 430x932 ve 844x390 boyutlarında ekran görüntüsü + taşma/çakışma/dokunma testleri (`shots/mobil/`).
+- `node tools/mobile.mjs [390x844 …]` — 360x780, 390x844, 430x932 ve 844x390 (veya verilen) boyutlarda ekran görüntüsü + taşma/kaydırma/çakışma/dokunma testleri (`shots/mobil/`).
 - `node tools/brand.mjs [çiçek]` — logo işaretinden (`src/ui/mark.js`) favicon, uygulama simgeleri ve 1200x630 paylaşım görselini (`public/og.png`) yeniden üretir (dev sunucusu açıkken).
 
 ## Yayınlama (GitHub Pages)

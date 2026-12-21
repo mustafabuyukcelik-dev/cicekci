@@ -9,14 +9,13 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Çiçekçi" />
-    <meta name="format-detection" content="telephone=no" />
     <title>Çiçekçi Dükkanı — kodla açan çiçekler</title>
-    <meta name="description" content="Çiçekçi Dükkanı: el bağlaması buketler. Vitrindeki lale, likoris, lotus ve sakuralar tamamen kodla, nokta nokta çiziliyor." />
+    <meta name="description" content="Çiçekçi Dükkanı: kodla çizilen bir çiçek galerisi. Laleler, likorisler, lotus ve sakuralar nokta nokta açıyor; onları çizen kod da yanında yazılıyor." />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="tr_TR" />
     <meta property="og:site_name" content="Çiçekçi Dükkanı" />
     <meta property="og:title" content="Çiçekçi Dükkanı — kodla açan çiçekler" />
-    <meta property="og:description" content="El bağlaması buketler ve tamamen kodla çizilen, ışıl ışıl bir çiçek vitrini." />
+    <meta property="og:description" content="Tamamen kodla, nokta nokta çizilen ışıl ışıl bir çiçek galerisi." />
     <meta property="og:url" content="%SITE_URL%" />
     <meta property="og:image" content="%SITE_URL%og.png" />
     <meta property="og:image:width" content="1200" />
@@ -24,7 +23,7 @@
     <meta property="og:image:alt" content="Nokta nokta çizilmiş mor likoris çiçekleri ve Çiçekçi Dükkanı yazısı" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Çiçekçi Dükkanı — kodla açan çiçekler" />
-    <meta name="twitter:description" content="El bağlaması buketler ve tamamen kodla çizilen bir çiçek vitrini." />
+    <meta name="twitter:description" content="Tamamen kodla, nokta nokta çizilen ışıl ışıl bir çiçek galerisi." />
     <meta name="twitter:image" content="%SITE_URL%og.png" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
@@ -37,15 +36,7 @@
         <canvas id="gl" aria-hidden="true"></canvas>
         <canvas id="fx" aria-hidden="true"></canvas>
         <header class="brand">
-          <a href="#" class="logo" aria-label="Çiçekçi Dükkanı — başa dön"><span class="mark" data-mark="19"></span><span class="wm"><span class="w1">Çiçekçi</span><span class="w2">DÜKKANI</span></span></a>
-          <button class="menu-btn" type="button" aria-label="Menüyü aç" aria-expanded="false" aria-controls="site-nav">
-            <span></span><span></span><span></span>
-          </button>
-          <nav id="site-nav">
-            <a href="#buketler">Buketler</a>
-            <a href="#hakkimizda">Hakkımızda</a>
-            <a href="#iletisim">İletişim</a>
-          </nav>
+          <h1 class="logo" aria-label="Çiçekçi Dükkanı"><span class="mark" data-mark="19"></span><span class="wm"><span class="w1">Çiçekçi</span><span class="w2">DÜKKANI</span></span></h1>
         </header>
         <div class="caption">
           <span class="caption-title"></span>
@@ -64,70 +55,6 @@
         <div class="code-body"></div>
       </aside>
     </section>
-
-    <main>
-      <section id="buketler" class="shop">
-        <div class="wrap">
-          <p class="eyebrow">Bu hafta vitrinde</p>
-          <h1 class="wordmark" aria-label="Çiçekçi Dükkanı"><span class="mark" data-mark="23"></span><span class="wm"><span class="w1">Çiçekçi</span><span class="w2">DÜKKANI</span></span></h1>
-          <p class="lead">
-            Her sabah taze gelen çiçeklerle, elde bağlanan buketler. Yukarıda gördüğünüz her çiçek
-            tamamen kodla çiziliyor — aşağıdakiler ise kapınıza gerçek olarak geliyor.
-          </p>
-          <div class="grid" id="products"></div>
-        </div>
-      </section>
-
-      <section id="hakkimizda" class="about">
-        <div class="wrap two">
-          <div>
-            <p class="eyebrow">Hakkımızda</p>
-            <h2>Küçük bir dükkan, büyük bir sevgi</h2>
-            <p>
-              Çiçekçi Dükkanı, mahallenin köşesinde başlayan küçük bir hikâye. Çiçeklerimizi
-              yerel üreticilerden seçiyor, her buketi siparişe göre elde bağlıyoruz. Sarma kâğıdından
-              kurdeleye kadar her ayrıntıyı özenle hazırlıyoruz.
-            </p>
-            <p>
-              Doğum günü, yıl dönümü, geçmiş olsun ya da sadece "aklımdasın" demek için —
-              doğru çiçeği birlikte seçelim.
-            </p>
-          </div>
-          <ul class="facts">
-            <li><b>Aynı gün</b><span>14:00'e kadar verilen siparişler aynı gün teslim</span></li>
-            <li><b>Taze garanti</b><span>Çiçekleriniz en az 5 gün tazeliğini korur</span></li>
-            <li><b>Not kartı</b><span>Her bukete el yazısı not kartı ücretsiz</span></li>
-          </ul>
-        </div>
-      </section>
-
-      <section id="iletisim" class="contact">
-        <div class="wrap two">
-          <div>
-            <p class="eyebrow">İletişim</p>
-            <h2>Bize ulaşın</h2>
-            <p>Sipariş ve sorularınız için arayın, yazın ya da dükkana uğrayın.</p>
-            <dl>
-              <dt>Adres</dt><dd>Çiçek Sokak No: 7, İstanbul</dd>
-              <dt>Telefon</dt><dd><a href="tel:+902120000000">0 (212) 000 00 00</a></dd>
-              <dt>E-posta</dt><dd><a href="mailto:merhaba@cicekcidukkani.com">merhaba@cicekcidukkani.com</a></dd>
-              <dt>Saatler</dt><dd>Her gün 09:00 – 20:00</dd>
-            </dl>
-          </div>
-          <form class="form" onsubmit="event.preventDefault(); this.querySelector('.ok').hidden = false; this.reset();">
-            <label>Adınız<input name="ad" required autocomplete="name" enterkeyhint="next" /></label>
-            <label>Telefon veya e-posta<input name="iletisim" required autocomplete="email" inputmode="email" autocapitalize="off" enterkeyhint="next" /></label>
-            <label>Mesajınız<textarea name="mesaj" rows="4" placeholder="Hangi buketi, hangi gün?"></textarea></label>
-            <button type="submit">Gönder</button>
-            <p class="ok" hidden>Teşekkürler! En kısa sürede size dönüş yapacağız.</p>
-          </form>
-        </div>
-      </section>
-    </main>
-
-    <footer>
-      <div class="wrap">© 2026 Çiçekçi Dükkanı · Vitrindeki çiçekler kodla çizilmiştir.</div>
-    </footer>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

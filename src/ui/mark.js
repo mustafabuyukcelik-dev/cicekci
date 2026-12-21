@@ -1,4 +1,4 @@
-// The shop's little flower mark, drawn the same way as the showcase:
+// The site's little flower mark, drawn the same way as the showcase:
 // a grid of dots, each dot sized by how "inside" a five-petal rose curve it is.
 // Used for the header logo, and (via tools/brand.mjs) for the favicon,
 // app icons and the share image.
