@@ -1,8 +1,8 @@
 import { buildFlower, frameCamera } from '../src/engine/stage.js';
 import { Raster } from '../src/engine/raster.js';
-for (const id of ['tulips','lilies','daisies','chrysanthemums','sakura','opal','winter']) {
+const [cols = 288, rows = 190] = process.argv.slice(2).map(Number);
+for (const id of ['tulips','lilies','daisies','chrysanthemums','sakura','lycoris','redlily','lotus','opal','winter']) {
   const mod = await import(`../src/flowers/${id}.js`);
-  const cols = 288, rows = 190;
   const cam = frameCamera(mod.meta, cols, rows, 0, 0.6);
   let t = performance.now();
   const cloud = buildFlower(mod, cam.S);

@@ -86,6 +86,9 @@ export const meta = {
   frame: { w: 1.9, h: 2.6, y: -0.2 },
   light: [-0.35, 0.75, 0.65],
   turn: 0.4,
-  bg: { top: '#050407', bottom: '#000000' },
+  bg: {
+    top: '#140c22', bottom: '#030206', stars: 0.6, smoke: 0.35, smokeColor: '#8a6ac8',
+    bokeh: { color: '#b8a2ff', amount: 0.1 },
+  },
   sparkle: 1.0,
 };

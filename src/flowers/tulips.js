@@ -96,7 +96,7 @@ export const meta = {
   caption: 'kraft kâğıda sarılmış pembe laleler — tamamen kodla çizildi',
   frame: { w: 2.1, h: 2.55, y: -0.25 },
   light: [-0.6, 0.8, 0.55],
-  bg: { top: '#2a1a10', bottom: '#060403', rays: 0.9 },
+  bg: { top: '#2a1a10', bottom: '#060403', rays: 0.9, rayColor: '#ffc27a' },
   fall: { kind: 'petal', color: '#f08a9c', count: 22, size: 0.03 },
   sparkle: 0.3,
 };

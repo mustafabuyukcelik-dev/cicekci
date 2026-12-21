@@ -1,104 +1,104 @@
-// A puffy 3D heart woven from "I love you" in many languages.
-// The phrases are typeset into a hidden canvas, clipped by the heart curve
-// (x² + y² − 1)³ − x²y³ < 0, and every inked pixel becomes a point whose
-// depth follows the heart's thickness.
-import { mix, smooth, hex, mixc, rng, TAU } from '../engine/kit.js';
+// A rotating 3D heart made of ribbons of "I love you".
+// Four slanted ribbons follow the classic heart curve
+//   x = 16 sin³t,  y = 13 cos t − 5 cos 2t − 2 cos 3t − cos 4t.
+// The words are typeset onto a hidden strip canvas, and every inked pixel
+// of that strip becomes a point on a ribbon.
+import { TAU, mix, smooth, hex, mixc, norm, cross, material } from '../engine/kit.js';
 
-const PHRASES = [
-  'I love you', 'Seni seviyorum', 'Te amo', "Je t'aime", 'Ich liebe dich', 'Ti amo',
-  '사랑해요', '我爱你', '愛してる', 'Я тебя люблю', 'Σ αγαπώ', 'Eu te amo', 'Ik hou van jou',
-  'Kocham cię', 'Jag älskar dig', 'Rakastan sinua', 'Te iubesc', 'Szeretlek', 'Miluji tě',
-  'Ana behibak', 'मैं तुमसे प्यार करता हूँ', 'אני אוהב אותך', 'Anh yêu em', 'Aku cinta kamu',
-  'Nakupenda', 'Mahal kita', 'Eg elska deg', 'Volim te', 'Unë të dua', 'Es tevi mīlu',
-];
-const PINK = hex('#f59ac0');
-const ROSE = hex('#ff5f95');
-const PEARL = hex('#fff0f6');
+const PINK = hex('#f29ac2');
+const ROSE = hex('#ff6fa6');
+const PEARL = hex('#fff1f7');
+const STRANDS = 3;
+const TEXT = 0.068; // letter height (a ribbon holds two lines of words)
+const SLANT = 0.55; // ribbons lean out of the heart's plane (radians)
+const WORDS = 'I love you';
 
-const inside = (x, y) => (x * x + y * y - 1) ** 3 - x * x * y * y * y < 0;
+const heartAt = (t) => {
+  const a = t * TAU;
+  const x = 16 * Math.sin(a) ** 3;
+  const y = 13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a);
+  return [x / 17, y / 17 + 0.1];
+};
 
-// ── grow: typeset the words inside the heart ──
+// ── grow: write the words along each ribbon ──
 export function build(b) {
-  const W = 2.3, H = 2.1; // world size of the heart
-  const px = Math.ceil(W / b.spacing), py = Math.ceil(H / b.spacing);
-  const cv = document.createElement('canvas');
-  cv.width = px; cv.height = py;
-  const g = cv.getContext('2d', { willReadFrequently: true });
-  const lines = 19, lh = py / lines;
-  g.fillStyle = '#fff';
-  g.textBaseline = 'middle';
-  g.font = `600 ${Math.round(lh * 0.82)}px "Segoe UI", system-ui, sans-serif`;
-  const r = rng(14);
-  for (let row = 0; row < lines; row++) {
-    let x = -r() * lh * 4;
-    while (x < px) {
-      const word = r.pick(PHRASES);
-      g.globalAlpha = r.range(0.6, 1);
-      g.fillText(word, x, (row + 0.5) * lh);
-      x += g.measureText(word).width + lh * 0.5;
-    }
+  // arc length of the curve, so letters keep their proportions
+  let length = 0;
+  for (let i = 0, p = heartAt(0); i < 400; i++) {
+    const q = heartAt((i + 1) / 400);
+    length += Math.hypot(q[0] - p[0], q[1] - p[1]);
+    p = q;
   }
-  const ink = g.getImageData(0, 0, px, py).data;
-
-  // ── bloom: the words fly in and the heart inflates ──
-  const toHeart = (i, j) => [((i / px) * 2 - 1) * 1.25, (1 - j / py) * 2.25 - 1.1];
-  const memo = new Map();
-  const depth = (x, y) => {
-    const key = Math.round(x * 50) * 1000 + Math.round(y * 50);
-    if (memo.has(key)) return memo.get(key);
-    let d = 0; // distance to the outline, sampled along 8 directions
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * TAU;
-      let s = 0;
-      while (s < 1.2 && inside(x + Math.cos(a) * s, y + Math.sin(a) * s)) s += 0.04;
-      d += Math.min(s, 0.6);
+  // on coarse (phone) grids keep letters at least ~9 cells tall so they stay readable
+  const text = Math.max(TEXT, 9 * b.spacing), BAND = text * 2.5;
+  const neon = material({ emit: 0.6, rim: 0.5, spec: 0.3, wrap: 0.6 });
+  for (let k = 0; k < STRANDS; k++) {
+    const scale = 1 - k * 0.07;
+    const W = Math.ceil((length * scale) / b.spacing), H = Math.ceil(BAND / b.spacing);
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    g.fillStyle = '#fff';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const px = text / b.spacing;
+    g.font = `600 ${px.toFixed(1)}px ui-monospace, Consolas, monospace`;
+    // two lines of words per ribbon, the second one shifted half a word
+    const step = g.measureText(WORDS + '  ').width;
+    for (let row = 0; row < 2; row++) {
+      const y = H * (row ? 0.74 : 0.26);
+      for (let x = -step * (row * 0.5 + k * 0.33); x < W + step; x += step) g.fillText(WORDS, x, y);
     }
-    const z = 0.5 * Math.sqrt(d / 8);
-    memo.set(key, z);
-    return z;
-  };
-  for (let j = 0; j < py; j++) {
-    for (let i = 0; i < px; i++) {
-      const a = ink[(j * px + i) * 4 + 3];
-      if (a < 90) continue;
-      const [hx, hy] = toHeart(i, j);
-      if (!inside(hx, hy)) continue;
-      const x = hx * (W / 2.5), y = hy * (H / 2.25) + 0.12;
-      const z = depth(hx, hy);
-      const zx = depth(hx + 0.05, hy) - z, zy = depth(hx, hy + 0.05) - z;
-      const n = [-zx * 8, -zy * 8, 1];
-      // where each glyph-dot starts: scattered on a wide ring
-      const ang = Math.atan2(hy - 0.2, hx) + r.range(-0.4, 0.4);
-      const far = 1.6 + r() * 1.2;
-      const k0 = [Math.cos(ang) * far, Math.sin(ang) * far * 0.8, r.range(-1, 1)];
-      const keys = [0, 1, 2, 3].map((k) => {
-        const t = smooth(0, 1, k / 3);
-        const swirl = (1 - t) * 1.2;
-        const sx = mix(k0[0], x, t), sy = mix(k0[1], y, t);
-        return [sx * Math.cos(swirl) - sy * Math.sin(swirl) * 0.3, sy, mix(k0[2], z * t, t)];
-      });
-      const sweep = (Math.atan2(hx, hy - 0.4) / TAU + 0.5) * 0.85;
-      const tone = (a / 255) * (0.75 + 0.6 * z);
-      const c = mixc(mixc(ROSE, PINK, smooth(0, 0.35, z)), PEARL, smooth(0.3, 0.5, z) * 0.6);
-      b.point(keys[3], n, [c[0] * tone, c[1] * tone, c[2] * tone], {
-        keys, birth: sweep, open: [1 + sweep * 0.5, 1.45 + sweep * 0.5], sway: 0, phase: 0,
-      });
+    const ink = g.getImageData(0, 0, W, H).data;
+
+    // ── bloom: the ribbons peel apart into depth ──
+    for (let j = 0; j < H; j++) {
+      for (let i = 0; i < W; i++) {
+        const a = ink[(j * W + i) * 4 + 3];
+        if (a < 100) continue;
+        const u = (i + 0.5) / W, v = 1 - (j + 0.5) / H;
+        const p = heartAt(u), q = heartAt(u + 0.001);
+        const tan = norm([q[0] - p[0], q[1] - p[1], 0]);
+        const out = [tan[1], -tan[0], 0]; // outward normal in the plane
+        const keys = [0, 1, 2, 3].map((f) => {
+          const t = smooth(0, 1, f / 3);
+          const s = mix(1, scale, t), z = mix(0, (k - 1) * 0.15, t);
+          const lean = SLANT * t;
+          const off = (v - 0.5) * BAND;
+          return [
+            p[0] * s + out[0] * off * Math.cos(lean),
+            p[1] * s + out[1] * off * Math.cos(lean),
+            z + off * Math.sin(lean),
+          ];
+        });
+        const n = norm(cross(tan, [out[0] * Math.cos(SLANT), out[1] * Math.cos(SLANT), Math.sin(SLANT)]));
+        const glow = (a / 255) * (0.9 + 0.2 * Math.sin(u * 40 + k)) * (1 - k * 0.12);
+        const c = mixc(mixc(ROSE, PINK, 0.4 + k * 0.15), PEARL, smooth(0.4, 1, v) * 0.35);
+        b.point(keys[3], n, [c[0] * glow, c[1] * glow, c[2] * glow], {
+          keys, birth: u * 0.85 + k * 0.03, open: [1 + k * 0.12, 1.55 + k * 0.12], sway: 0, phase: k,
+          mat: neon,
+        });
+      }
     }
   }
 }
 
-// ── idle: heartbeat and sparkles ──
+// ── idle: it turns slowly, glowing, with a heartbeat ──
 export const meta = {
   id: 'heart',
-  title: '"Seni Seviyorum" Kalbi',
-  caption: 'onlarca dilde "seni seviyorum" — saf matematikle örülmüş 3B bir kalp',
-  frame: { w: 2.9, h: 2.85, y: 0.08 },
-  light: [-0.3, 0.5, 0.9],
-  cell: 0.5,
-  detail: 1.25,
-  turn: 0.28,
+  title: '"I Love You" Kalbi',
+  caption: 'kurdele kurdele "I love you" — dönen 3B bir kalp',
+  frame: { w: 2.5, h: 2.35, y: -0.05 },
+  light: [-0.2, 0.5, 0.9],
+  cell: 0.45,
+  detail: 1.2,
+  turn: 0.85,
+  style: 'dot',
   pulse: 'heart',
-  pitch: 0,
-  bg: { top: '#030203', bottom: '#000000', stars: 0.5 },
-  sparkle: 1.6,
+  pitch: 0.05,
+  bg: {
+    top: '#07030a', bottom: '#000000', stars: 0.4, smoke: 0.08, smokeColor: '#7a2450',
+    frame: { color: '#f2c4d8', amount: 0.55, pad: 1.06 },
+  },
+  sparkle: 1.2,
 };

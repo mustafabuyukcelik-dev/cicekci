@@ -83,7 +83,11 @@ export const meta = {
   caption: 'hiç solmayan bir papatya buketi — sadece kod ve ışık',
   frame: { w: 2.0, h: 2.55, y: -0.2 },
   light: [-0.45, 0.8, 0.6],
-  bg: { top: '#0c0b09', bottom: '#000000' },
+  bg: {
+    top: '#1a1230', bottom: '#0a0503', stars: 0.35,
+    dusk: { color: '#ff9a4a', amount: 0.7 },
+    bokeh: { color: '#ffd08a', amount: 0.08 },
+  },
   fall: { kind: 'petal', color: '#f2efe8', count: 10, size: 0.025 },
   sparkle: 0.8,
 };

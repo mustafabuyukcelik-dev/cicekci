@@ -38,7 +38,7 @@ for (const [w, h] of SIZES) {
   const before = await page.$eval('.code-file', (e) => e.textContent);
   await page.mouse.move(st.x + 90, st.y); await page.mouse.down();
   await page.mouse.move(st.x - 10, st.y, { steps: 6 }); await page.mouse.move(st.x - 90, st.y, { steps: 6 }); await page.mouse.up();
-  await page.waitForTimeout(1600);
+  await page.waitForTimeout(2600); // fade (1.1 s) + build of the next flower, while thumbnails are still rendering
   const after = await page.$eval('.code-file', (e) => e.textContent);
   // tap -> pause
   await page.touchscreen.tap(st.x, st.y + 30);

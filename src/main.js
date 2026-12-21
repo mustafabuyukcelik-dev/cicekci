@@ -3,12 +3,19 @@ import { Stage, GROW, BLOOM, IDLE, snapshot } from './engine/stage.js';
 import { GPU } from './engine/gpu.js';
 import { Raster } from './engine/raster.js';
 import { CodePanel } from './ui/codepanel.js';
+import { flowerMark } from './ui/mark.js';
+import './fonts.css';
+
+// the dot-flower mark next to the wordmark
+document.querySelectorAll('[data-mark]').forEach((el) => {
+  el.innerHTML = flowerMark({ n: +el.dataset.mark, size: 64 });
+});
 
 // every flower module + its own source text (shown in the code panel)
 const modules = import.meta.glob('./flowers/*.js', { eager: true });
 const sources = import.meta.glob('./flowers/*.js', { eager: true, query: '?raw', import: 'default' });
 
-const ORDER = ['tulips', 'lilies', 'daisies', 'chrysanthemums', 'sakura', 'opal', 'winter', 'heart'];
+const ORDER = ['tulips', 'lilies', 'daisies', 'chrysanthemums', 'sakura', 'lycoris', 'redlily', 'lotus', 'opal', 'winter', 'heart'];
 const flowers = ORDER.map((id) => {
   const key = `./flowers/${id}.js`;
   return modules[key] && { ...modules[key], file: `${id}.js`, source: sources[key] };
@@ -20,9 +27,12 @@ const PRODUCTS = {
   daisies: { name: 'Papatya Buketi', price: 650, text: 'Beyaz papatyalar, krem kurdele. Sade ve neşeli.' },
   chrysanthemums: { name: 'Altın Kasımpatı', price: 780, text: 'Sıcak altın tonlarında kasımpatılar, turuncu fiyonk.' },
   sakura: { name: 'Sakura Buketi', price: 1290, text: 'Pembe kiraz çiçekleri, mor kurdele — dolunay hediyemiz.' },
+  lycoris: { name: 'Mor Likoris', price: 1350, text: 'Mor örümcek zambakları; uzun, kıvrık ercikleriyle gece gibi bir buket.' },
+  redlily: { name: 'Kırmızı Örümcek Zambağı', price: 1250, text: 'Tek uzun saplı kırmızı likoris ve tarladan bir avuç kardeşi.' },
+  lotus: { name: 'Neon Lotus', price: 1450, text: 'Mavi ışıklı lotus, nilüfer yapraklarıyla bir kâse suyun üstünde.' },
   opal: { name: 'Opal Laleler', price: 1390, text: 'Sedef parıltılı, pastel tonlarda özel seri laleler.' },
   winter: { name: 'Kış Buketi', price: 1190, text: 'Beyaz güller, kırmızı kuşburnu ve okaliptüs. Sıcacık bir kış.' },
-  heart: { name: '"Seni Seviyorum" Kutusu', price: 1490, text: 'Kırmızı güllerden kalp kutu ve 40 dilde sevgi notu.' },
+  heart: { name: '"I Love You" Kalbi', price: 1490, text: 'Pembe güllerden kalp aranjman; "I love you" yazılı kurdelelerle sarılı.' },
 };
 
 const PHASES = { grow: 'saplar büyüyor…', bloom: 'çiçekler açıyor…', idle: 'nefes alıyor', fade: 'sıradaki…' };
@@ -75,7 +85,8 @@ function layout(force) {
   lastSize = key;
   const wide = sideBySide.matches;
   const small = Math.min(window.innerWidth, window.innerHeight) < 560;
-  let cell = wide ? Math.max(3.2, Math.min(5.5, r.height / 190)) : Math.max(3.2, Math.min(5, r.height / 120));
+  // finer cells than before: more detail, still cheap (the raster cost follows the points)
+  let cell = wide ? Math.max(3, Math.min(5, r.height / 215)) : Math.max(2.4, Math.min(4, r.height / 165));
   cell *= quality;
   // phones: cap the backing-store pixel ratio, the glyph texture still reads crisply
   const maxDpr = small || coarse ? 1.5 : 2;

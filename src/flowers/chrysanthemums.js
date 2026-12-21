@@ -1,6 +1,7 @@
 // Golden chrysanthemum bouquet with a striped orange satin bow.
-// Each head is a pompom of spoon-shaped florets in six rings; inner
-// rings stay upright, outer rings fan out as the flower opens.
+// Each head is a flat, many-rayed disc: six rings of narrow spoon florets.
+// The inner rings stay cupped around the centre, the outer ones fan out
+// flat and droop at the tips, so every head reads as a starburst.
 import {
   TAU, PI, mix, smooth, hex, mixc, shade, orient, dome,
   material, stemPath, bow, leaf, rng,
@@ -14,7 +15,7 @@ const RINGS = 6;
 
 // ── grow: stems and leaves ──
 export function build(b) {
-  const heads = dome(10, { radius: 0.7, height: 0.5, top: 0.6, tilt: 0.55, face: 1.0, seed: 31 });
+  const heads = dome(9, { radius: 0.72, height: 0.5, top: 0.6, tilt: 0.5, face: 1.5, seed: 31 });
   for (const h of heads) {
     b.tube(stemPath(h.pos, h.dir, { seed: h.seed, tie: -0.4, base: -1.2 }), {
       r: 0.012, from: 0, to: 0.75 + h.f * 0.2,
@@ -38,19 +39,19 @@ export function build(b) {
     const size = 1.0 + 0.3 * ((h.seed % 100) / 100);
     const glow = 0.8 + 0.4 * ((h.seed % 37) / 37); // each head its own shade of gold
     for (let ring = 0; ring < RINGS; ring++) {
-      const n = 7 + ring * 4;
+      const n = 12 + ring * 6;
       const f = ring / (RINGS - 1); // 0 = centre, 1 = outside
       for (let k = 0; k < n; k++) {
         const theta = (k / n) * TAU + ring * 0.7;
         const delay = t0 + (1 - f) * 0.05;
-        const tone = 0.62 + 0.6 * ((k * 7919 + ring * 104729) % 97) / 97;
+        const tone = 0.55 + 0.7 * ((k * 7919 + ring * 104729) % 97) / 97;
         b.surface((u, v, o) => F(floret(u, v, o, theta, f, size)), {
           from: delay, to: delay + 0.1, open: [t0 + 0.05 + (1 - f) * 0.15, t0 + 0.55 + (1 - f) * 0.1],
           along: 'u', mat: satin, phase: i,
           color: (u, v) => {
             let c = mixc(EMBER, AMBER, smooth(0, 0.7, f + u * 0.4));
             c = mixc(c, HONEY, smooth(0.6, 1, u) * f * 0.6);
-            return shade(c, glow * tone * (0.45 + 0.55 * smooth(0, 0.5, u)) * (0.7 + 0.3 * Math.sin(v * PI)));
+            return shade(c, glow * tone * (0.35 + 0.65 * smooth(0, 0.6, u)) * (0.55 + 0.45 * Math.sin(v * PI)));
           },
         });
       }
@@ -66,16 +67,16 @@ export function build(b) {
 
 // a spoon-shaped floret; f = ring position, inner rings are shorter + steeper
 function floret(u, v, open, theta, f, size) {
-  const L = (0.045 + 0.1 * f) * size;
-  const e = mix(1.45, mix(1.25, -0.12, f), open);
-  const bend = -0.6 * u * open * f; // tips curl down on the outer rings
-  const w = (0.01 + 0.008 * f) * size * Math.sin(PI * (0.1 + 0.9 * u) ** 0.8) * (2 * v - 1);
-  const spoon = Math.abs(w) * 0.6;
+  const L = (0.035 + 0.135 * f ** 0.8) * size;
+  const e = mix(1.45, mix(1.35, -0.05, f), open);
+  const bend = (f < 0.4 ? 0.5 : -0.45 * f) * u * u * open; // centre curls in, rim droops
+  const w = (0.006 + 0.006 * f) * size * Math.sin(PI * (0.08 + 0.92 * u) ** 0.7) * (2 * v - 1);
+  const spoon = Math.abs(w) * 0.8;
   const ee = e + bend;
   const s = u * L;
-  const r0 = 0.008 + 0.03 * f * size;
+  const r0 = 0.006 + 0.022 * f * size;
   const R = r0 + s * Math.cos(ee) - spoon * Math.sin(ee);
-  const H = 0.035 * (1 - f) * size + s * Math.sin(ee) + spoon * Math.cos(ee);
+  const H = 0.025 * (1 - f) * size + s * Math.sin(ee) + spoon * Math.cos(ee);
   const c = Math.cos(theta), sn = Math.sin(theta);
   return [c * R - sn * w, H, sn * R + c * w];
 }
@@ -87,7 +88,7 @@ export const meta = {
   caption: 'altın kasımpatılar, turuncu fiyonk — piksel piksel açılıyor',
   frame: { w: 2.05, h: 2.6, y: -0.2 },
   light: [-0.5, 0.85, 0.55],
-  bg: { top: '#0a0705', bottom: '#000000' },
+  bg: { top: '#120a04', bottom: '#020100', bokeh: { color: '#c9781e', amount: 0.22 } },
   fall: { kind: 'petal', color: '#f1b04a', count: 7, size: 0.02 },
   sparkle: 0.8,
 };

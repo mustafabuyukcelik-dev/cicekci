@@ -157,6 +157,49 @@ class Sparkles {
   }
 }
 
+// Theme uniforms for the compositor, from a flower's meta.bg (shared by the
+// live stage and the still snapshots).
+const c4 = (col, a) => [...toRGB(col), a];
+export function themeFor(meta, cam, T, cols, rows) {
+  const bg = meta.bg || {};
+  const f = meta.frame || { w: 2.4, h: 2.8, y: -0.1 };
+  const out = {
+    top: toRGB(bg.top || '#050407'),
+    bottom: toRGB(bg.bottom || '#000000'),
+    stars: bg.stars || 0,
+  };
+  if (bg.rays) out.Rays = c4(bg.rayColor || '#ffb873', bg.rays);
+  if (bg.smoke) out.Smoke = c4(bg.smokeColor || '#802050', bg.smoke);
+  if (bg.dusk) out.Dusk = c4(bg.dusk.color, bg.dusk.amount);
+  if (bg.bokeh) out.Bokeh = c4(bg.bokeh.color, bg.bokeh.amount);
+  if (bg.hud) out.Hud = c4(bg.hud.color, bg.hud.amount);
+  if (bg.mono) out.Mono = c4(bg.mono.color, bg.mono.amount);
+  if (bg.moon) {
+    const [mx, my, , k] = project(cam, bg.moon.pos);
+    out.Moon = [mx, my, bg.moon.r * k, clamp(T * 1.5) * 0.95];
+  }
+  if (bg.ground !== undefined) out.Ground = [project(cam, [0, bg.ground, -0.4])[1], 1, 0, 0];
+  if (bg.water) {
+    out.Water = [project(cam, [0, bg.water.y, -0.6])[1], bg.water.amount ?? 1, 0, 0];
+    out.WaterCol = c4(bg.water.color, 1);
+  }
+  if (bg.poster) {
+    out.Poster = c4(bg.poster.color, 1);
+    const [x0, y0, x1, y1] = bg.poster.panel;
+    const a = project(cam, [x0, y1, 0]), b = project(cam, [x1, y0, 0]);
+    out.Panel = [a[0], a[1], b[0], b[1]];
+  }
+  if (bg.frame) {
+    const pad = bg.frame.pad ?? 1;
+    const hw = (f.w / 2) * cam.S * pad, hh = (f.h / 2) * cam.S * pad;
+    out.Frame = c4(bg.frame.color, bg.frame.amount ?? 1);
+    out.FrameBox = [Math.max(2, cam.cx - hw), Math.max(2, cam.cy - hh), Math.min(cols - 3, cam.cx + hw), Math.min(rows - 3, cam.cy + hh)];
+  }
+  return out;
+}
+const STYLES = { glyph: 0, dot: 1, halftone: 2 };
+export const styleFor = (meta, cell) => (meta.style ? STYLES[meta.style] : cell < 5 ? 1 : 0);
+
 function heartbeat(t) {
   const p = t % 1.4;
   return Math.exp(-((p - 0.1) ** 2) / 0.004) + 0.6 * Math.exp(-((p - 0.38) ** 2) / 0.005);
@@ -246,7 +289,9 @@ export class Stage {
     const T = this.T;
     const fade = this.elapsed > total ? 1 - clamp((this.elapsed - total) / FADE) : clamp(this.elapsed / 0.6);
     const cam = this.cam;
-    cam.yaw = (meta.yaw || 0) + Math.sin(this.time * 0.21) * (meta.turn ?? 0.32);
+    cam.yaw = meta.spin
+      ? (meta.yaw || 0) + this.time * meta.spin
+      : (meta.yaw || 0) + Math.sin(this.time * 0.21) * (meta.turn ?? 0.32);
     let pulse = 0;
     const idle = clamp((T - 1.9) / 0.5);
     if (meta.pulse === 'heart') pulse = heartbeat(this.time) * 0.025 * idle;
@@ -263,26 +308,9 @@ export class Stage {
       fallOn ? (ras, c) => this.fall.draw(ras, { ...c, yaw: 0 }, this.time, fallAlpha) : null,
     );
 
-    const bg = this.bgCache?.mod === this.mod ? this.bgCache : (this.bgCache = {
-      mod: this.mod,
-      top: toRGB(meta.bg?.top || '#050407'),
-      bottom: toRGB(meta.bg?.bottom || '#000000'),
-      rays: meta.bg?.rays, smoke: meta.bg?.smoke, stars: meta.bg?.stars,
-      smokeColor: meta.bg?.smokeColor ? toRGB(meta.bg.smokeColor) : null,
-    });
-    let moon = null, ground = null;
-    if (meta.bg?.moon) {
-      const m = meta.bg.moon;
-      const [mx, my, , k] = project(cam, m.pos);
-      moon = [mx, my, m.r * k, clamp(T * 1.5) * 0.95];
-    }
-    if (meta.bg?.ground !== undefined) {
-      const [, gy] = project(cam, [0, meta.bg.ground, -0.4]);
-      ground = [gy, 1, 0, 0];
-    }
     this.gl.draw({
       cols: this.ras.cols, rows: this.ras.rows, cell: this.cell, data: this.ras.data,
-      time: this.time, fade: 1, bg, moon, ground, dot: this.cell < 5,
+      time: this.time, fade: 1, bg: themeFor(meta, cam, T, this.ras.cols, this.ras.rows), style: styleFor(meta, this.cell),
     });
     const sr = (meta.sparkle ?? 0.6) * 7 * (T > 0.8 ? 1 : 0.3);
     this.spark.step(dt, sr, this.ras, this.cell);
@@ -299,18 +327,8 @@ export function snapshot(mod, gpu, ras, cols, rows, cell, T = 2.4, yaw = 0.1) {
   ras.resize(cols, rows);
   const cloud = buildFlower(mod, cam.S, 0.85);
   ras.draw(cloud, cam, { T, time: 3, fade: 1, light: meta.light || [-0.5, 0.75, 0.6], pulse: 0 });
-  let moon = null, ground = null;
-  if (meta.bg?.moon) {
-    const [mx, my, , k] = project(cam, meta.bg.moon.pos);
-    moon = [mx, my, meta.bg.moon.r * k, 0.95];
-  }
-  if (meta.bg?.ground !== undefined) ground = [project(cam, [0, meta.bg.ground, -0.4])[1], 1, 0, 0];
   gpu.draw({
-    cols, rows, cell, data: ras.data, time: 3, fade: 1, moon, ground, dot: cell < 5,
-    bg: {
-      top: toRGB(meta.bg?.top || '#050407'), bottom: toRGB(meta.bg?.bottom || '#000'),
-      rays: meta.bg?.rays, smoke: meta.bg?.smoke, stars: meta.bg?.stars,
-      smokeColor: meta.bg?.smokeColor ? toRGB(meta.bg.smokeColor) : null,
-    },
+    cols, rows, cell, data: ras.data, time: 3, fade: 1,
+    bg: themeFor(meta, cam, T, cols, rows), style: styleFor(meta, cell),
   });
 }

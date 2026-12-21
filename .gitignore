@@ -1,5 +1,27 @@
-node_modules
-dist
-shots/tmp
-shots/tmp-vite.log
+# dependencies and build output
+node_modules/
+dist/
+.vite/
+
+# logs and OS / editor clutter
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# local secrets
+.env
+.env.*
+
+# private reference pictures and scratch screenshots
 referans/
+shots/tmp/
+shots/tmp-vite.log
+
+# full-size per-flower screenshots stay local (≈30 MB); the contact sheets in shots/v3 are committed
+shots/v3/masaustu/
+shots/v3/telefon/

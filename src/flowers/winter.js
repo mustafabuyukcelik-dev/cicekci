@@ -78,24 +78,34 @@ export function build(b) {
   });
 }
 
-// rose: four rings of cupped petals; outer rings fold back as it opens
+// rose: five rings of cupped petals around a tight spiral bud; the outer
+// rings open and their rims roll back, catching the light on the edge
 function rose(b, F, t0, mat, seed) {
-  const RINGS = [3, 5, 6, 7];
+  const RINGS = [3, 4, 5, 6, 7];
   RINGS.forEach((n, j) => {
     for (let k = 0; k < n; k++) {
       const theta = (k / n) * TAU + j * 0.9 + seed;
-      const r = 0.022 + j * 0.032, H = 0.1 + j * 0.022;
-      const span = (TAU / n) * 1.45;
+      const r = 0.014 + j * 0.026, H = 0.085 + j * 0.02;
+      const span = (TAU / n) * (j === 0 ? 1.9 : 1.5);
       b.surface((u, v, o) => {
         const bulge = Math.sin(PI * (0.25 + 0.6 * u));
-        const rho = r * (0.55 + 0.45 * bulge) + 0.01;
-        const a = theta + (v - 0.5) * span * (1 - 0.2 * u);
-        let p = [Math.cos(a) * rho, u * H, Math.sin(a) * rho];
-        const curl = o * (j / 3) * (0.25 + 0.9 * u ** 2) + o * 0.08;
+        const rho = r * (0.55 + 0.45 * bulge) + 0.008;
+        const a = theta + (v - 0.5) * span * (1 - 0.3 * u * u);
+        // rounded top edge: the petal is shorter at its sides
+        const top = 1 - 0.18 * (2 * v - 1) ** 2;
+        let p = [Math.cos(a) * rho, u * H * top, Math.sin(a) * rho];
+        const f = j / 4;
+        const curl = o * (0.06 + f * 0.35 + f * 1.1 * smooth(0.55, 1, u) ** 1.5);
         return F(rotate(p, [-Math.sin(theta), 0, Math.cos(theta)], -curl));
       }, {
         from: t0 + (3 - j) * 0.04, to: t0 + 0.15, open: [t0 + 0.05, t0 + 0.6], mat, phase: seed,
-        color: (u, v) => shade(mixc(BLUSH, IVORY, smooth(0, 0.6, u) * 0.8 + j * 0.05), (0.85 + 0.06 * j) * (0.8 + 0.2 * Math.sin(v * PI))),
+        color: (u, v) => {
+          const edge = Math.abs(2 * v - 1);
+          const c = mixc(BLUSH, IVORY, smooth(0.1, 0.8, u) * 0.85);
+          const lip = 1 + 0.3 * smooth(0.85, 1, u); // bright rolled rim
+          const depth = 0.55 + 0.11 * j + 0.25 * u; // deeper petals sit in shadow
+          return shade(c, lip * depth * (1 - 0.35 * edge ** 3));
+        },
       });
     }
   });
