@@ -4,9 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="theme-color" content="#050407" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Çiçekçi" />
+    <meta name="format-detection" content="telephone=no" />
     <title>Çiçekçi Dükkanı — kodla açan çiçekler</title>
     <meta name="description" content="Çiçekçi Dükkanı: el bağlaması buketler. Vitrinimizdeki çiçekler tamamen kodla, nokta nokta çiziliyor." />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌷</text></svg>" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
   </head>
   <body>
     <section id="hero" aria-label="Kodla çizilen çiçekler">
@@ -15,7 +24,10 @@
         <canvas id="fx" aria-hidden="true"></canvas>
         <header class="brand">
           <a href="#" class="logo">Çiçekçi Dükkanı</a>
-          <nav>
+          <button class="menu-btn" type="button" aria-label="Menüyü aç" aria-expanded="false" aria-controls="site-nav">
+            <span></span><span></span><span></span>
+          </button>
+          <nav id="site-nav">
             <a href="#buketler">Buketler</a>
             <a href="#hakkimizda">Hakkımızda</a>
             <a href="#iletisim">İletişim</a>
@@ -25,8 +37,10 @@
           <span class="caption-title"></span>
           <span class="caption-sub"></span>
         </div>
-        <div class="picker" role="tablist" aria-label="Çiçek seç"></div>
+        <div class="paused" aria-live="polite" hidden>❚❚ duraklatıldı — devam için dokun</div>
+        <div class="hint" aria-hidden="true">← kaydır: çiçek değiştir · dokun: durdur →</div>
       </div>
+      <div class="picker" role="tablist" aria-label="Çiçek seç"></div>
       <aside class="code" aria-label="Bu çiçeği çizen kaynak kod">
         <div class="code-head">
           <span class="dots"><i></i><i></i><i></i></span>
@@ -87,8 +101,8 @@
             </dl>
           </div>
           <form class="form" onsubmit="event.preventDefault(); this.querySelector('.ok').hidden = false; this.reset();">
-            <label>Adınız<input name="ad" required autocomplete="name" /></label>
-            <label>Telefon veya e-posta<input name="iletisim" required /></label>
+            <label>Adınız<input name="ad" required autocomplete="name" enterkeyhint="next" /></label>
+            <label>Telefon veya e-posta<input name="iletisim" required autocomplete="email" inputmode="email" autocapitalize="off" enterkeyhint="next" /></label>
             <label>Mesajınız<textarea name="mesaj" rows="4" placeholder="Hangi buketi, hangi gün?"></textarea></label>
             <button type="submit">Gönder</button>
             <p class="ok" hidden>Teşekkürler! En kısa sürede size dönüş yapacağız.</p>

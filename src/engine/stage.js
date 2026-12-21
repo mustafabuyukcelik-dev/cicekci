@@ -180,8 +180,8 @@ export class Stage {
     this.auto = true;
   }
 
-  resize(cssW, cssH, region = [0, 1], cellCss = 5) {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+  resize(cssW, cssH, region = [0, 1], cellCss = 5, maxDpr = 2) {
+    const dpr = Math.min(maxDpr, window.devicePixelRatio || 1);
     this.dpr = dpr;
     for (const c of [this.glCanvas, this.fx]) {
       c.width = Math.round(cssW * dpr);

@@ -33,6 +33,7 @@ const code = new CodePanel(hero.querySelector('.code'));
 const capTitle = hero.querySelector('.caption-title');
 const capSub = hero.querySelector('.caption-sub');
 const picker = hero.querySelector('.picker');
+let paused = false; // tap on the hero toggles this
 
 const stage = new Stage(document.getElementById('gl'), document.getElementById('fx'), flowers, {
   onChange(i, mod) {
@@ -40,6 +41,9 @@ const stage = new Stage(document.getElementById('gl'), document.getElementById('
     capTitle.textContent = mod.meta.title;
     capSub.textContent = mod.meta.caption;
     picker.querySelectorAll('.pick').forEach((p, j) => p.classList.toggle('on', j === i));
+    // keep the active thumbnail in view without scrolling the page
+    const on = picker.children[i];
+    if (on) picker.scrollTo({ left: on.offsetLeft - (picker.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' });
   },
 });
 
@@ -50,39 +54,125 @@ flowers.forEach((f, i) => {
   b.title = f.meta.title;
   b.setAttribute('aria-label', f.meta.title);
   b.innerHTML = '<canvas width="96" height="112"></canvas><span class="bar"></span>';
-  b.onclick = () => stage.select(i);
+  b.onclick = () => {
+    stage.select(i);
+    setPaused(false);
+  };
   picker.appendChild(b);
 });
 
-function layout() {
+// side-by-side (code panel over the right side) on desktops and on phones held sideways
+const sideBySide = window.matchMedia('(orientation: landscape) and (min-width: 900px), (orientation: landscape) and (max-height: 500px)');
+const coarse = window.matchMedia('(pointer: coarse)').matches;
+let quality = 1; // grows (coarser cells) if a phone can't keep up
+let lastSize = '';
+
+function layout(force) {
   const r = stageEl.getBoundingClientRect();
-  const wide = window.matchMedia('(min-width: 900px) and (orientation: landscape)').matches;
-  const cell = wide ? Math.max(3.6, Math.min(5.5, r.height / 190)) : Math.max(3.2, Math.min(5, r.height / 150));
-  stage.resize(r.width, r.height, wide ? [0, 0.6] : [0, 1], cell);
+  // mobile browsers fire resize when the URL bar slides; ignore small height changes
+  const key = `${Math.round(r.width)}x${Math.round(r.height / 60)}`;
+  if (!force && key === lastSize) return;
+  lastSize = key;
+  const wide = sideBySide.matches;
+  const small = Math.min(window.innerWidth, window.innerHeight) < 560;
+  let cell = wide ? Math.max(3.2, Math.min(5.5, r.height / 190)) : Math.max(3.2, Math.min(5, r.height / 120));
+  cell *= quality;
+  // phones: cap the backing-store pixel ratio, the glyph texture still reads crisply
+  const maxDpr = small || coarse ? 1.5 : 2;
+  stage.resize(r.width, r.height, wide ? [0, small ? 0.58 : 0.6] : [0, 1], cell, maxDpr);
   stage.checkDensity();
+  if (paused) stage.frame(0);
 }
 
 const params = new URLSearchParams(location.search);
 const startAt = Math.max(0, ORDER.indexOf(params.get('f')));
 stage.mod = flowers[startAt];
-layout();
+layout(true);
 stage.load(startAt);
 if (params.has('t')) stage.elapsed = parseFloat(params.get('t'));
 if (params.has('hold')) stage.auto = false;
-window.addEventListener('resize', layout);
+window.addEventListener('resize', () => layout());
+window.addEventListener('orientationchange', () => setTimeout(() => layout(true), 250));
 
+// ---------------- pause / swipe / tap ----------------
+const pausedEl = hero.querySelector('.paused');
+const hintEl = hero.querySelector('.hint');
+function setPaused(p) {
+  paused = p;
+  pausedEl.hidden = !p;
+}
+function hideHint() {
+  hintEl.classList.add('gone');
+}
+setTimeout(hideHint, 7000);
+
+let touch = null;
+// gestures work anywhere on the hero except the thumbnail strip and links
+hero.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('a, button, nav, .picker')) return;
+  touch = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
+});
+hero.addEventListener('pointerup', (e) => {
+  if (!touch || touch.id !== e.pointerId) return;
+  const dx = e.clientX - touch.x, dy = e.clientY - touch.y, dt = performance.now() - touch.t;
+  touch = null;
+  if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+    // swipe left = next flower, swipe right = previous
+    stage.select(stage.index + (dx < 0 ? 1 : -1));
+    setPaused(false);
+    hideHint();
+  } else if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && dt < 400) {
+    setPaused(!paused);
+    hideHint();
+  }
+});
+hero.addEventListener('pointercancel', () => (touch = null));
+// keyboard: arrows change flower, space pauses
+window.addEventListener('keydown', (e) => {
+  if (e.target.closest('input, textarea')) return;
+  if (hero.getBoundingClientRect().bottom < 0) return;
+  if (e.key === 'ArrowRight') stage.select(stage.index + 1);
+  else if (e.key === 'ArrowLeft') stage.select(stage.index - 1);
+  else if (e.key === ' ' && window.scrollY < hero.offsetHeight / 2) { e.preventDefault(); setPaused(!paused); }
+});
+
+// ---------------- hamburger menu ----------------
+const menuBtn = hero.querySelector('.menu-btn');
+const nav = hero.querySelector('#site-nav');
+function setMenu(open) {
+  nav.classList.toggle('open', open);
+  menuBtn.setAttribute('aria-expanded', String(open));
+  menuBtn.setAttribute('aria-label', open ? 'Menüyü kapat' : 'Menüyü aç');
+}
+menuBtn.addEventListener('click', () => setMenu(!nav.classList.contains('open')));
+nav.addEventListener('click', (e) => e.target.closest('a') && setMenu(false));
+document.addEventListener('pointerdown', (e) => {
+  if (nav.classList.contains('open') && !e.target.closest('.brand')) setMenu(false);
+});
+
+// ---------------- render loop ----------------
 let last = performance.now();
 let visible = true;
 new IntersectionObserver(([e]) => (visible = e.isIntersecting)).observe(hero);
+document.addEventListener('visibilitychange', () => (last = performance.now()));
+let slowFrames = 0;
 
 function loop(now) {
   const dt = (now - last) / 1000;
   last = now;
-  if (visible && !document.hidden) {
+  // nothing is drawn while the hero is off-screen, the tab is hidden or the user paused
+  if (visible && !document.hidden && !paused) {
     const t0 = performance.now();
     stage.frame(dt);
     const ms = performance.now() - t0;
     window.__perf = (window.__perf || ms) * 0.95 + ms * 0.05;
+    // adaptive quality: if frames stay slow, use fewer (larger) cells
+    slowFrames = dt > 0.024 || ms > 14 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
+    if (slowFrames > 90 && quality < 1.7) {
+      quality *= 1.2;
+      slowFrames = 0;
+      layout(true);
+    }
     const e = stage.elapsed;
     const phase = e < GROW ? 'grow' : e < GROW + BLOOM ? 'bloom' : e < GROW + BLOOM + IDLE ? 'idle' : 'fade';
     code.update(stage.T, PHASES[phase]);

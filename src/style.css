@@ -11,41 +11,63 @@
   --sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
-body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.6; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; overflow-x: clip; }
+body { margin: 0; overflow-x: clip; -webkit-tap-highlight-color: transparent; background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.6; }
 a { color: var(--pink); }
 
 /* ---------------- hero ---------------- */
 #hero { position: relative; height: 100svh; min-height: 560px; background: #000; overflow: hidden; }
-.stage { position: absolute; inset: 0; }
+.stage { position: absolute; inset: 0; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #fx { pointer-events: none; }
 
 .brand {
   position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center;
-  padding: 18px 24px; z-index: 3; pointer-events: none;
+  padding: calc(18px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) 18px calc(24px + env(safe-area-inset-left));
+  z-index: 5; pointer-events: none;
 }
 .brand > * { pointer-events: auto; }
 .logo { font-family: var(--serif); font-size: 26px; font-weight: 600; color: #fff; text-decoration: none; letter-spacing: 0.5px; text-shadow: 0 0 18px rgba(243, 155, 176, 0.45); }
 .brand nav { display: flex; gap: 18px; }
 .brand nav a { color: #d8cbd2; text-decoration: none; font-size: 14px; }
 .brand nav a:hover { color: #fff; }
+.menu-btn { display: none; }
 
-.caption { position: absolute; left: 24px; bottom: 96px; z-index: 3; max-width: 520px; pointer-events: none; }
+/* pause badge + swipe hint */
+.paused {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; pointer-events: none;
+  font: 13px var(--mono); color: #fff; background: rgba(5, 4, 7, 0.72); border: 1px solid rgba(243, 155, 176, 0.4);
+  padding: 8px 14px; border-radius: 999px; white-space: nowrap;
+}
+.hint {
+  display: none; position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 3; pointer-events: none;
+  font: 11px var(--mono); color: #cdbfc7; background: rgba(5, 4, 7, 0.6); padding: 4px 10px; border-radius: 999px;
+  white-space: nowrap; transition: opacity 0.6s;
+}
+.hint.gone { opacity: 0; }
+@media (hover: none) and (pointer: coarse) { .hint { display: block; } }
+/* side-by-side layouts: centre the badge over the flower, not the code panel */
+@media (orientation: landscape) and (min-width: 900px), (orientation: landscape) and (max-height: 500px) {
+  .paused { left: 30%; }
+}
+
+.caption { position: absolute; left: calc(24px + env(safe-area-inset-left)); bottom: 96px; z-index: 3; max-width: 520px; pointer-events: none; }
 .caption-title { display: block; font-family: var(--serif); font-size: 34px; color: #fff; text-shadow: 0 2px 20px #000; }
 .caption-sub { display: block; font-family: var(--mono); font-size: 12.5px; color: #cdbfc7; opacity: 0.85; }
 
 .picker {
-  position: absolute; left: 16px; bottom: 16px; z-index: 3; display: flex; gap: 8px;
+  position: absolute; left: calc(16px + env(safe-area-inset-left)); bottom: 16px; z-index: 3; display: flex; gap: 8px;
   max-width: calc(60% - 24px); overflow-x: auto; padding: 4px; scrollbar-width: none;
+  scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;
 }
 .picker::-webkit-scrollbar { display: none; }
 .pick {
   flex: 0 0 auto; width: 54px; height: 64px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.14);
   background: #0b090d center / cover no-repeat; cursor: pointer; padding: 0; position: relative; overflow: hidden;
-  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s; opacity: 0.75;
+  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s; opacity: 0.75; scroll-snap-align: center;
+  touch-action: manipulation;
 }
-.pick:hover { transform: translateY(-2px); opacity: 1; }
+@media (hover: hover) { .pick:hover { transform: translateY(-2px); opacity: 1; } }
 .pick.on { border-color: var(--pink); box-shadow: 0 0 14px rgba(243, 155, 176, 0.5); opacity: 1; }
 .pick canvas { width: 100%; height: 100%; display: block; }
 .pick .bar { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--pink); width: 0; }
@@ -81,27 +103,75 @@ a { color: var(--pink); }
 .caret { display: inline-block; width: 7px; height: 1.1em; vertical-align: text-bottom; background: var(--pink); animation: blink 1s steps(2) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 
-/* phone / portrait: flower on top, code below */
-@media (max-width: 899px), (orientation: portrait) {
-  #hero { height: auto; min-height: 0; display: flex; flex-direction: column; }
-  .stage { position: relative; height: 66svh; min-height: 400px; }
-  .code { position: relative; width: 100%; height: 34svh; min-height: 220px; padding-top: 0; background: #050407; border-top: 1px solid var(--line); }
-  .code-body { font-size: 11px; padding-bottom: 30px; }
-  .ln .no { flex-basis: 34px; padding-right: 10px; }
-  .picker { max-width: calc(100% - 24px); left: 12px; bottom: 10px; }
-  .pick { width: 44px; height: 52px; }
-  .caption { left: 16px; top: 50px; bottom: auto; }
+/* ---------- phones & portrait: flower, thumbnail strip, then code ---------- */
+@media (orientation: portrait), (max-width: 899px) and (min-height: 501px) {
+  #hero { height: 100svh; min-height: 560px; max-height: 1100px; display: flex; flex-direction: column; }
+  .stage { position: relative; inset: auto; flex: 1 1 auto; min-height: 300px; }
+  .picker {
+    position: relative; left: auto; bottom: auto; max-width: none; flex: 0 0 auto;
+    gap: 10px; padding: 10px calc(12px + env(safe-area-inset-right)) 10px calc(12px + env(safe-area-inset-left));
+    background: #050407; border-top: 1px solid var(--line); scroll-padding: 0 12px;
+  }
+  .pick { width: 50px; height: 58px; border-radius: 12px; }
+  .code {
+    position: relative; width: 100%; flex: 0 0 34%; min-height: 190px; max-height: 360px; padding-top: 0;
+    background: #050407; border-top: 1px solid var(--line);
+    padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right);
+  }
+  .code-head { padding: 7px 12px; font-size: 11px; }
+  .code-body { font-size: 11.5px; line-height: 1.55; padding: 8px 0 24px; }
+  .ln { padding-right: 10px; }
+  .ln .no { flex-basis: 32px; padding-right: 9px; font-size: 10px; }
+  .caption { left: calc(16px + env(safe-area-inset-left)); top: calc(52px + env(safe-area-inset-top)); bottom: auto; }
   .caption-title { font-size: 19px; }
   .caption-sub { display: none; }
-  .brand { padding: 12px 16px; }
+  .brand { padding: calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 12px calc(16px + env(safe-area-inset-left)); }
   .logo { font-size: 21px; }
-  .brand nav { gap: 12px; }
-  .brand nav a { font-size: 12.5px; }
+  .brand nav { gap: 14px; }
+  .brand nav a { font-size: 13px; }
 }
-@media (max-width: 420px) { .brand nav a:nth-child(2) { display: none; } }
+
+/* compact menu (hamburger) on narrow screens */
+@media (max-width: 640px) {
+  .menu-btn {
+    display: inline-flex; flex-direction: column; justify-content: center; gap: 5px; width: 44px; height: 44px;
+    margin: -8px -10px -8px 0; padding: 0 11px; background: none; border: 0; cursor: pointer; touch-action: manipulation;
+  }
+  .menu-btn span { display: block; height: 2px; background: #f1e6ec; border-radius: 2px; transition: transform 0.25s, opacity 0.25s; }
+  .menu-btn[aria-expanded='true'] span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+  .menu-btn[aria-expanded='true'] span:nth-child(2) { opacity: 0; }
+  .menu-btn[aria-expanded='true'] span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+  .brand nav {
+    position: absolute; top: calc(100% - 4px); right: calc(10px + env(safe-area-inset-right)); flex-direction: column; gap: 0;
+    min-width: 190px; padding: 6px; background: rgba(12, 9, 14, 0.96); border: 1px solid rgba(243, 155, 176, 0.25);
+    border-radius: 14px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+    opacity: 0; visibility: hidden; transform: translateY(-6px); transition: opacity 0.2s, transform 0.2s, visibility 0.2s;
+  }
+  .brand nav.open { opacity: 1; visibility: visible; transform: none; }
+  .brand nav a { display: block; font-size: 16px; padding: 12px 14px; border-radius: 10px; }
+  .brand nav a:active { background: rgba(243, 155, 176, 0.12); }
+}
+
+/* phones held sideways: keep the desktop arrangement, just tighter */
+@media (orientation: landscape) and (max-height: 500px) {
+  #hero { height: 100svh; min-height: 300px; }
+  .brand { padding: calc(8px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 8px calc(16px + env(safe-area-inset-left)); }
+  .logo { font-size: 19px; }
+  .brand nav a { font-size: 13px; }
+  .caption { bottom: 70px; }
+  .caption-title { font-size: 20px; }
+  .caption-sub { display: none; }
+  .picker { bottom: calc(6px + env(safe-area-inset-bottom)); max-width: calc(58% - 24px); }
+  .pick { width: 40px; height: 48px; }
+  .code { width: 42%; padding-top: 44px; padding-right: env(safe-area-inset-right); }
+  .code-head { padding: 5px 12px; font-size: 10.5px; }
+  .code-body { font-size: 10.5px; line-height: 1.5; }
+  .ln .no { flex-basis: 34px; padding-right: 9px; }
+  .hint { left: 29%; bottom: auto; top: calc(10px + env(safe-area-inset-top)); display: none; }
+}
 
 /* ---------------- shop ---------------- */
-.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 calc(24px + env(safe-area-inset-right)) 0 calc(24px + env(safe-area-inset-left)); }
 section.shop, section.about, section.contact { padding: 90px 0; }
 .shop { background: radial-gradient(1200px 400px at 50% 0%, #1a0f17 0%, var(--bg) 70%); }
 .eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--pink); margin: 0 0 6px; }
@@ -114,9 +184,9 @@ h2 { font-size: clamp(30px, 4vw, 42px); }
   background: var(--panel); border: 1px solid var(--line); border-radius: 16px; overflow: hidden;
   display: flex; flex-direction: column; transition: transform 0.25s, border-color 0.25s;
 }
-.card:hover { transform: translateY(-4px); border-color: rgba(243, 155, 176, 0.35); }
-.card .img { aspect-ratio: 4 / 5; background: #000; position: relative; cursor: pointer; }
-.card .img canvas { width: 100%; height: 100%; display: block; }
+@media (hover: hover) { .card:hover { transform: translateY(-4px); border-color: rgba(243, 155, 176, 0.35); } }
+.card .img { aspect-ratio: 4 / 5; background: #000; position: relative; cursor: pointer; overflow: hidden; }
+.card .img canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
 .card .img .watch {
   position: absolute; right: 10px; top: 10px; font: 11px var(--mono); color: #fff; background: rgba(0, 0, 0, 0.55);
   border: 1px solid var(--line); padding: 3px 8px; border-radius: 20px;
@@ -150,8 +220,28 @@ dd { margin: 0; }
 }
 .form input:focus, .form textarea:focus { outline: none; border-color: var(--pink); }
 .form .ok { color: #b9d58c; margin: 0; }
-footer { padding: 30px 0 40px; color: #6d6168; font-size: 13px; }
+@media (pointer: coarse) {
+  /* 16px stops iOS from zooming into fields; taller targets for thumbs */
+  .form input, .form textarea { font-size: 16px; min-height: 48px; }
+  .form button { min-height: 48px; }
+}
+.code { touch-action: pan-y; }
+footer { padding: 30px 0 calc(40px + env(safe-area-inset-bottom)); color: #6d6168; font-size: 13px; }
 @media (max-width: 760px) {
   .two { grid-template-columns: 1fr; gap: 28px; }
-  section.shop, section.about, section.contact { padding: 64px 0; }
+  section.shop, section.about, section.contact { padding: 56px 0; }
+}
+@media (max-width: 560px) {
+  .wrap { padding: 0 calc(16px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left)); }
+  .lead { font-size: 15.5px; margin-bottom: 28px; }
+  .grid { grid-template-columns: 1fr; gap: 18px; }
+  .card .img { aspect-ratio: 5 / 4; }
+  .card .body { padding: 14px 16px 16px; }
+  .btn { padding: 12px 20px; font-size: 15px; min-height: 44px; }
+  .form { padding: 16px; }
+  .form input, .form textarea { font-size: 16px; padding: 12px 14px; min-height: 48px; }
+  .form button { width: 100%; min-height: 50px; font-size: 16px; }
+  dl { grid-template-columns: 1fr; gap: 2px; }
+  dd { margin-bottom: 10px; overflow-wrap: anywhere; }
+  .facts b { font-size: 19px; }
 }
