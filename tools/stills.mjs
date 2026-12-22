@@ -1,7 +1,7 @@
 // Selector thumbnails and no-WebGL pictures (needs the dev server): node tools/stills.mjs [flower ...]
 import { chromium } from 'playwright-core';
 import { writeFileSync, mkdirSync, readFileSync } from 'node:fs';
-const all = ['tulips', 'lilies', 'daisies', 'chrysanthemums', 'sakura', 'lycoris', 'redlily', 'lotus', 'opal', 'winter', 'heart'];
+const all = ['tulips', 'lilies', 'daisies', 'chrysanthemums', 'sakura', 'lycoris', 'redlily', 'lotus', 'glasslotus', 'opal', 'winter', 'heart'];
 const ids = process.argv.length > 2 ? process.argv.slice(2) : all;
 mkdirSync('public/thumbs', { recursive: true }); mkdirSync('public/stills', { recursive: true });
 const b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });

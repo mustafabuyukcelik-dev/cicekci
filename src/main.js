@@ -14,7 +14,7 @@ document.querySelectorAll('[data-mark]').forEach((el) => {
 const modules = import.meta.glob('./flowers/*.js', { eager: true });
 const sources = import.meta.glob('./flowers/*.js', { eager: true, query: '?raw', import: 'default' });
 
-const ORDER = ['tulips', 'lilies', 'daisies', 'chrysanthemums', 'sakura', 'lycoris', 'redlily', 'lotus', 'opal', 'winter', 'heart'];
+const ORDER = ['tulips', 'lilies', 'daisies', 'chrysanthemums', 'sakura', 'lycoris', 'redlily', 'lotus', 'glasslotus', 'opal', 'winter', 'heart'];
 const flowers = ORDER.map((id) => {
   const key = `./flowers/${id}.js`;
   return modules[key] && { ...modules[key], file: `${id}.js`, source: sources[key] };

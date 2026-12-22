@@ -433,8 +433,19 @@ export class Renderer {
     const see = (more) => { // solid things first, then glass and gauze from back to front
       for (const g of U.groups) if (!g.m.glass && !(more && g.m.water)) paint(g, more);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.SRC_ALPHA); gl.depthMask(false);
-      for (const g of U.groups) if (g.m.glass) {
-        if (g.m.glass === 'sheet') { gl.enable(gl.CULL_FACE); for (const f of [gl.FRONT, gl.BACK]) { gl.cullFace(f); paint(g, more); } gl.disable(gl.CULL_FACE); } else { this.sort(g, U.scene.boneData, cam); paint(g, more); }
+      for (const g of U.groups) if (g.m.glass && !(more && g.m.water)) {
+        if (g.m.glass === 'sheet') { gl.enable(gl.CULL_FACE); for (const f of [gl.FRONT, gl.BACK]) { gl.cullFace(f); paint(g, more); } gl.disable(gl.CULL_FACE); } else if (g.m.water) paint(g, more); else {
+          // pane by pane: first its depth alone, so a petal that folds over itself shows one clean surface
+          this.sort(g, U.scene.boneData, cam);
+          const { count } = g; g.count = 1;
+          for (let i = 0; i < count; i++) {
+            gl.bindVertexArray(g.vao); gl.bindBuffer(gl.ARRAY_BUFFER, g.ib);
+            for (let a = 0; a < INST / 4; a++) gl.vertexAttribPointer(a + 1, 4, gl.FLOAT, false, INST * 4, i * INST * 4 + a * 16);
+            gl.colorMask(false, false, false, false); gl.depthMask(true); paint(g, more);
+            gl.colorMask(true, true, true, true); gl.depthMask(false); paint(g, more);
+          }
+          g.count = count;
+        }
       }
       gl.disable(gl.BLEND); gl.depthMask(true);
     };
