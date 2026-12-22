@@ -25,6 +25,7 @@ uniform sampler2D uBones; uniform float uT, uTime;
 vec3 qrot(vec4 q, vec3 v){ vec3 t = 2. * cross(q.xyz, v); return v + q.w * t + cross(q.xyz, t); }
 void boneAt(float b, out vec4 q, out vec4 t){ int i = int(b) * 2; q = texelFetch(uBones, ivec2(i & 1023, i >> 10), 0); i++; t = texelFetch(uBones, ivec2(i & 1023, i >> 10), 0); }
 #ifdef STEM
+#define INSTANCE gl_InstanceID
 void surface(out vec3 P, out vec3 N, out float open){
   float g = smoothstep(i3.z, i3.w, uT);
   float ring = max(0., (aUV.x * 18. - 1.) / 17.), t = ring * g, s = 1. - t;
@@ -43,6 +44,7 @@ void surface(out vec3 P, out vec3 N, out float open){
   if (aUV.x < .01) P = C;
 }
 #else
+#define INSTANCE int(i5.z + .5) // instances may be re-ordered, their number stays
 uniform usampler2D uVerts; uniform ivec4 uMesh; // verts per frame, keys, texture width
 vec3 unpackN(uint u){ vec2 e = unpackSnorm2x16(u); vec3 n = vec3(e, 1. - abs(e.x) - abs(e.y));
   float t = max(-n.z, 0.); n.xy += mix(vec2(t), vec2(-t), step(vec2(0.), n.xy)); return normalize(n); }
@@ -75,7 +77,7 @@ out vec3 vP, vN; out vec2 vUV; out vec4 vI; out vec2 vAO; out vec4 vC;
 void main(){
   vec3 P, N; float open; surface(P, N, open);
   vP = P; vN = N; vUV = aUV; vAO = vec2(1.);
-  if (uAoAt.z == 1) { int i = uAoAt.x + gl_InstanceID * uAoAt.y + gl_VertexID; vAO = texelFetch(uAO, ivec2(i & 1023, i >> 10), 0).rb; }
+  if (uAoAt.z == 1) { int i = uAoAt.x + INSTANCE * uAoAt.y + gl_VertexID; vAO = texelFetch(uAO, ivec2(i & 1023, i >> 10), 0).rb; }
 #ifdef STEM
   vI = vec4(h_seed(), 0., open, 1.); vC = vec4(mix(i4.rgb, i5.rgb, smoothstep(.0, 1., aUV.x)), i3.x);
 #else
@@ -94,7 +96,7 @@ export const VS_BAKE = (defs) => HEAD + defs + GEOMETRY + `
 uniform mat4 uVP; uniform ivec3 uAoAt; uniform vec2 uAoSize; uniform vec3 uDir; uniform float uBias;
 out vec3 vS; out float vD;
 void main(){ vec3 P, N; float o; surface(P, N, o);
-  int i = uAoAt.x + gl_InstanceID * uAoAt.y + gl_VertexID;
+  int i = uAoAt.x + INSTANCE * uAoAt.y + gl_VertexID;
   vD = dot(N, uDir);
   vec4 s = uVP * vec4(P + (N * sign(vD) + uDir) * uBias, 1.); vS = s.xyz * .5 + .5;
   gl_PointSize = 1.; gl_Position = vec4((vec2(i & 1023, i >> 10) + .5) / uAoSize * 2. - 1., 0., 1.); }`;
@@ -106,10 +108,14 @@ export const FS_MAIN = (defs, skin, name) => HEAD + defs + COMMON + /* glsl */ `
 in vec3 vP, vN; in vec2 vUV; in vec4 vI; in vec2 vAO; in vec4 vC;
 uniform vec3 uEye, uKey, uKeyCol, uFill, uFillCol, uRim, uRimCol, uSky, uGround; uniform float uTime, uT, uAoPow;
 uniform sampler2DShadow uShadow; uniform sampler2D uShadowZ; uniform mat4 uLightVP; uniform vec4 uShadowP; // texel, bias, softness, reach
+uniform sampler2D uMirror; uniform vec2 uPix; // the scene reflected in water
+#ifdef CLIP
+uniform float uClip;
+#endif
 out vec4 o;
 struct Surf {
   vec2 uv; float side, seed, tint, open, kind, facing; vec3 P, N, V, base, form; // form = the smooth surface without relief; side +1 = outside of the petal; facing = N.V
-  vec3 col, trans, glow; float rough, spec, sheen, wrap, rim, thin, aniso;
+  vec3 col, trans, glow; float rough, spec, sheen, wrap, rim, alpha; // alpha: only for glass and gauze
 };
 ${skin}
 const vec2 DISC[12] = vec2[12](vec2(-.326,-.406), vec2(-.840,-.074), vec2(-.696,.457), vec2(-.203,.621), vec2(.962,-.195), vec2(.473,-.480),
@@ -121,17 +127,20 @@ float shadowAt(vec3 P){
   float rad = uShadowP.z;
 #ifdef SOFT
   float zb = 0., nb = 0.;
-  for (int i = 0; i < 8; i++) { float z = texture(uShadowZ, s.xy + R * DISC[i] * uShadowP.w).r; if (z < s.z - .002) { zb += z; nb++; } }
+  for (int i = 0; i < 8; i++) { float z = textureLod(uShadowZ, s.xy + R * DISC[i] * uShadowP.w, 0.).r; if (z < s.z - .002) { zb += z; nb++; } }
   if (nb < .5) return 1.;
   rad = clamp((s.z - zb / nb) * uShadowP.w * 5., uShadowP.w * .22, uShadowP.w);
 #endif
   float v = 0.;
-  for (int i = 0; i < TAPS; i++) v += texture(uShadow, vec3(s.xy + R * DISC[i] * rad, s.z));
+  for (int i = 0; i < TAPS; i++) v += textureLod(uShadow, vec3(s.xy + R * DISC[i] * rad, s.z), 0.);
   return v / float(TAPS);
 }
 vec3 bounce(float a, vec3 c){ return a / (1. - clamp(c, 0., .92) * (1. - a)); } // light that bounces between petals keeps their colour
 vec3 sky(vec3 n){ return mix(uGround, uSky, smoothstep(-1., 1., n.y)); }
 void main(){
+#ifdef CLIP
+  if (vP.y < uClip) discard;
+#endif
   Surf s; s.uv = vUV; s.side = gl_FrontFacing ? 1. : -1.; s.seed = vI.x; s.tint = vI.y; s.open = vI.z; s.kind = vC.y; s.P = vP; s.base = vC.rgb;
   vec3 N = normalize(vN) * s.side, Ng = N, V = normalize(uEye - vP);
   vec2 ao = s.side > 0. ? vAO : vAO.yx;
@@ -142,7 +151,7 @@ void main(){
     N = normalize(abs(det) * N - sign(det) * (hx * r1 + hy * r2) * s.side); }
 #endif
   s.N = N; s.V = V; s.form = Ng; s.facing = clamp(dot(N, V), 0., 1.);
-  s.col = vec3(.5); s.trans = vec3(0.); s.glow = vec3(0.); s.rough = .55; s.spec = .5; s.sheen = 0.; s.wrap = .2; s.rim = 1.; s.thin = 0.; s.aniso = 0.;
+  s.col = vec3(.5); s.trans = vec3(0.); s.glow = vec3(0.); s.rough = .55; s.spec = .5; s.sheen = 0.; s.wrap = .2; s.rim = 1.; s.alpha = 1.;
   skin_${name}(s);
   float a0 = mix(1., vI.w, .999);
   float aF = pow(clamp(ao.x, 0., 1.), uAoPow) * a0, aB = pow(clamp(ao.y, 0., 1.), uAoPow) * a0;
@@ -169,7 +178,7 @@ void main(){
   float rm = pow(1. - nv, 3.) * clamp(dot(N, uRim) * .7 + .4, 0., 1.);
   c += uRimCol * rm * s.rim * aF * mix(s.col, vec3(1.), .35);
   c += s.glow;
-  o = vec4(max(c, 0.), 1.);
+  o = vec4(max(c, 0.), 1. - s.alpha); // alpha = how much of the picture behind stays visible
 }`;
 
 const FULL = HEAD + `out vec2 vUV; void main(){ vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); vUV = p; gl_Position = vec4(p * 2. - 1., .99999, 1.); }`;
@@ -235,7 +244,7 @@ void main(){
 }`;
 // step 2: every cell is a dim tile of its own colour with a brighter mark on it
 export const FS_MARK = HEAD + COMMON + /* glsl */ `
-in vec2 vUV; out vec4 o; uniform sampler2D uA, uCells, uEdges; uniform vec2 uGrid; uniform float uCell, uTime, uStrength;
+in vec2 vUV; out vec4 o; uniform sampler2D uA, uCells, uEdges; uniform vec2 uGrid; uniform float uCell, uTime, uStrength, uScan;
 void main(){
   vec2 px = gl_FragCoord.xy / uCell; ivec2 id = ivec2(px); vec2 q = fract(px) - .5;
   vec3 c = texelFetch(uCells, id, 0).rgb; vec3 ed = texelFetch(uEdges, id, 0).xyz; vec2 g = (ed.xy - .5) * 2.;
@@ -248,6 +257,7 @@ void main(){
   float cover = 4. * half_.x * half_.y, lo = mix(1., .64, uStrength * (1. - edge * .45)), hi = (1. - lo * (1. - cover)) / cover;
   hi = min(hi, 1.75); c *= mix(vec3(lo), hi / (1. + c * (hi - 1.) * .7), mark); // bright cells never clip
   c *= 1.05 - .05 * uStrength * float(id.y & 1);
+  c *= 1. - uScan * smoothstep(.1, .5, abs(q.y)); // tube scenes: every row is a beam
   c += (h21(gl_FragCoord.xy + fract(uTime * .37) * 317.) - .5) * .022;
   o = vec4(c, 1.);
 }`;

@@ -102,6 +102,9 @@ export class CodePanel {
     const el = document.createElement('div');
     el.className = 'ln typing';
     el.innerHTML = `<span class="no">${i + 1}</span><span class="cd"></span>`;
+    // wrapped lines continue under their own indentation
+    const cd = el.lastChild, hang = this.lines[i].search(/\S|$/) + 2;
+    cd.style.paddingLeft = `${hang}ch`; cd.style.textIndent = `-${hang}ch`;
     this.body.appendChild(el);
     return { el, code: el.lastChild };
   }

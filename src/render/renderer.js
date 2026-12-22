@@ -1,7 +1,7 @@
 // WebGL2 renderer: soft shadow map -> HDR scene (MSAA) -> bloom -> film grade -> character cells.
 import * as G from './glsl.js';
 import { INST, STEM } from './scene.js';
-import { norm, cross, dot, linear, rng, sub, mul, add } from './math.js';
+import { qRot, norm, cross, dot, linear, rng, sub, mul, add } from './math.js';
 
 const lin = (c) => (typeof c === 'string' ? linear(c) : c);
 
@@ -168,6 +168,8 @@ export class Renderer {
     this.target('scene', w, h, this.hdr, { samples: ms, depth: true });
     if (ms) this.target('flat', w, h, this.hdr);
     this.target('back', Math.ceil(w / 4), Math.ceil(h / 4), this.hdr);
+    this.mirrorSize = [w >> 1, h >> 1];
+    if (this.targets.mirror) this.target('mirror', ...this.mirrorSize, this.hdr, { depth: true });
     this.levels = [];
     for (let i = 1, a = w, b = h; i <= 5; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.levels.push(this.target('b' + i, a, b, this.hdr)); }
     this.target('graded', w, h, gl.RGBA8);
@@ -194,14 +196,14 @@ export class Renderer {
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ixBuf);
       inst(vao, ib, n);
       const verts = m.stem ? 19 * 9 : m.nu * m.nv;
-      const g = { m, vao, n: m.stem ? this.stemN : m.index.length, count: m.count, verts, aoAt: at, vt: null, mesh: [verts, m.keys || 1, m.texW || 1, 0] };
+      const g = { m, vao, ib, n: m.stem ? this.stemN : m.index.length, count: m.count, verts, aoAt: at, vt: null, mesh: [verts, m.keys || 1, m.texW || 1, 0] };
       if (m.ao !== false) at += verts * m.count;
       g.depth = this.program(G.VS_DEPTH(defs(m)), G.FS_DEPTH);
       g.bakeP = this.program(G.VS_BAKE(defs(m)), G.FS_BAKE);
       g.main = () => {
         const q = this.q, skin = mod.skins?.[m.skin] ?? G2[m.skin];
         if (!skin) throw new Error('skin yok: ' + m.skin);
-        const d = `${defs(m)}#define TAPS ${q.taps}\n${q.soft ? '#define SOFT\n' : ''}${/float relief\s*\(/.test(skin) ? '#define RELIEF\n' : ''}`;
+        const d = `${defs(m)}${mod.meta.mirror !== undefined ? '#define CLIP\n' : ''}#define TAPS ${q.taps}\n${q.soft ? '#define SOFT\n' : ''}${/float relief\s*\(/.test(skin) ? '#define RELIEF\n' : ''}`;
         return this.program(G.VS_MAIN(defs(m)), G.FS_MAIN(d, skin.replace(/void skin\s*\(/, `void skin_${m.skin}(`), m.skin));
       };
       g.main();
@@ -254,7 +256,7 @@ export class Renderer {
       this.bind(2, sh.tex[0]); gl.bindSampler(2, this.sampCmp); this.bind(4, sh.tex[0]); gl.bindSampler(4, this.sampRaw); if (U.ao) this.bind(5, U.ao);
       this.drawGroup({ ...g, count: 1 }, this.use(g.main()), { uShadow: 2, uShadowZ: 4, uAO: 5, uT: 2.5 });
       gl.bindSampler(2, null); gl.bindSampler(4, null);
-      yield;
+      yield 'wait';
     }
     U.ready = () => this.ready(U.back) && U.groups.every((g) => this.ready(g.main()));
     return U;
@@ -284,7 +286,7 @@ export class Renderer {
     const gl = this.gl;
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND);
     gl.clear(gl.DEPTH_BUFFER_BIT);
-    for (const g of U.groups) if (g.m.shadow !== false) this.drawGroup(g, this.use(g.depth), { uVP: vp, uT: T, uTime: time });
+    for (const g of U.groups) if (g.m.shadow !== false && !g.m.water) this.drawGroup(g, this.use(g.depth), { uVP: vp, uT: T, uTime: time });
   }
 
   // ambient light: look at the bloomed flower from many directions and add up what each vertex can see
@@ -361,6 +363,20 @@ export class Renderer {
     return [(vp[0] * p[0] + vp[4] * p[1] + vp[8] * p[2] + vp[12]) / w, (vp[1] * p[0] + vp[5] * p[1] + vp[9] * p[2] + vp[13]) / w, w];
   }
 
+  // instances of a see-through mesh have to be drawn from far to near
+  sort(g, B, cam) {
+    const { inst, lo, hi, count } = g.m, c = mul(add(lo, hi), 0.5), n = INST, gl = this.gl, order = [];
+    for (let i = 0; i < count; i++) {
+      const I = inst.subarray(i * n, i * n + n), b = I[15] * 8, q = [B[b], B[b + 1], B[b + 2], B[b + 3]];
+      const p = add(mul(qRot(q, add(qRot(I, mul(c, I[7])), [I[4], I[5], I[6]])), B[b + 7]), [B[b + 4], B[b + 5], B[b + 6]]);
+      order.push([dot(p, cam.z), I]);
+    }
+    order.sort((a, b) => a[0] - b[0]);
+    const out = (g.sorted ??= new Float32Array(inst.length));
+    order.forEach(([, I], i) => out.set(I, i * n));
+    gl.bindBuffer(gl.ARRAY_BUFFER, g.ib); gl.bufferData(gl.ARRAY_BUFFER, out, gl.DYNAMIC_DRAW);
+  }
+
   full3() { const gl = this.gl; gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); }
 
   drawSprites(list, additive) {
@@ -391,6 +407,7 @@ export class Renderer {
     this.set(P, { uFrame: fr, uTime: time, uT: T, uDrift: f.drift, uPanel: f.panel });
     this.full3();
     // 3. the scene
+    if (U.mod.meta.mirror !== undefined && !this.targets.mirror) this.target('mirror', ...this.mirrorSize, this.hdr, { depth: true });
     this.to(S); gl.clear(gl.DEPTH_BUFFER_BIT);
     P = this.use(this.post.copy); this.bind(3, this.targets.back.tex[0]); this.set(P, { uA: 3 }); this.full3();
     this.drawSprites(f.motes);
@@ -403,12 +420,25 @@ export class Renderer {
       uVP: cam.vp, uT: T, uTime: time, uEye: cam.eye, uKey: key, uKeyCol: p('key', '#fff2e0'),
       uFill: norm(look.fill || [0.7, 0.1, 0.7]), uFillCol: p('fill', '#8fa4d8'), uRim: norm(look.rim || [0.6, 0.5, -0.7]), uRimCol: p('rim', '#ffffff'),
       uSky: mul(c('sky', '#8a90a8'), look.skyPower ?? 1), uGround: mul(c('ground', '#2a2018'), look.skyPower ?? 1), uAoPow: look.ao ?? 1.2,
-      uShadow: 2, uShadowZ: 4, uAO: 5, uLightVP: lvp, uShadowP: [1 / n, R * 2.2 / n + 0.004 * R, 2.2 / n + 0.0012, look.soft ?? 0.014],
+      uShadow: 2, uShadowZ: 4, uAO: 5, uMirror: 6, uPix: [1 / S.w, 1 / S.h], uClip: -99, uLightVP: lvp, uShadowP: [1 / n, R * 2.2 / n + 0.004 * R, 2.2 / n + 0.0012, look.soft ?? 0.014],
     };
-    for (const g of U.groups) {
-      const Q = this.use(g.main());
-      this.drawGroup(g, Q, { ...common, uAoAt: [g.aoAt, g.verts, U.ao && g.m.ao !== false ? 1 : 0] });
+    const paint = (g, more) => this.drawGroup(g, this.use(g.main()), { ...common, ...more, uAoAt: [g.aoAt, g.verts, U.ao && g.m.ao !== false ? 1 : 0] });
+    const see = (more) => { // solid things first, then glass and gauze from back to front
+      for (const g of U.groups) if (!g.m.glass && !(more && g.m.water)) paint(g, more);
+      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.SRC_ALPHA); gl.depthMask(false);
+      for (const g of U.groups) if (g.m.glass) {
+        if (g.m.glass === 'sheet') { gl.enable(gl.CULL_FACE); for (const f of [gl.FRONT, gl.BACK]) { gl.cullFace(f); paint(g, more); } gl.disable(gl.CULL_FACE); } else { this.sort(g, U.scene.boneData, cam); paint(g, more); }
+      }
+      gl.disable(gl.BLEND); gl.depthMask(true);
+    };
+    if (U.mod.meta.mirror !== undefined) { // what the water sees: the same scene, upside down
+      const M = this.targets.mirror, y = U.mod.meta.mirror, v = cam.vp, m = v.slice();
+      for (let r = 0; r < 4; r++) { m[4 + r] = -v[4 + r]; m[12 + r] = v[12 + r] + 2 * y * v[4 + r]; }
+      this.to(M); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.frontFace(gl.CW);
+      see({ uVP: m, uClip: y });
+      gl.frontFace(gl.CCW); this.to(S); this.bind(6, M.tex[0]);
     }
+    see();
     gl.bindSampler(2, null); gl.bindSampler(4, null);
     gl.disable(gl.DEPTH_TEST);
     this.drawSprites(f.glints);
@@ -444,7 +474,7 @@ export class Renderer {
       return;
     }
     P = this.use(this.post.mark); this.bind(5, this.targets.cells.tex[0]); this.bind(6, this.targets.cells.tex[1]);
-    this.set(P, { uA: 3, uCells: 5, uEdges: 6, uGrid: [this.cols, this.rows], uCell: this.cell, uTime: time, uStrength: (look.cells ?? 1) * (this.cell < 5 ? 0.72 : 1) });
+    this.set(P, { uA: 3, uCells: 5, uEdges: 6, uGrid: [this.cols, this.rows], uCell: this.cell, uTime: time, uScan: look.scan ?? 0, uStrength: (look.cells ?? 1) * (this.cell < 5 ? 0.72 : 1) });
     this.full3();
   }
 

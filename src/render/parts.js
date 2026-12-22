@@ -1,5 +1,5 @@
 // Florist's supplies shared by the bouquets: ribbon, leaves, filler flowers and their skins.
-import { PI, TAU, sin, cos, abs, pow, exp, sqrt, mix, smooth, clamp, bump, curve, rgb, add, mad, norm, sub, qAxis, qMul, hash, wave, sign } from './math.js';
+import { PI, TAU, sin, cos, abs, pow, exp, sqrt, mix, smooth, clamp, bump, curve, rgb, add, mad, norm, len, sub, qAxis, qMul, hash, wave, sign } from './math.js';
 
 // ---------------- skins ----------------
 export const library = {
@@ -92,17 +92,25 @@ export function bow(b, { pos = [0, 0, 0], size = 1, skin = 'ribbon', bone = 0, w
 // ---------------- filler: sprigs of tiny white flowers ----------------
 export const breathSkin = (petal = '#efe9d6', heart = '#a8b46a') => /* glsl */ `
 void skin(inout Surf s){ s.col = mix(${rgb(heart)}, ${rgb(petal)}, smoothstep(.12, .42, s.uv.x)) * (.8 + .2 * s.tint); s.trans = s.col * .5; s.rough = .8; s.spec = .2; s.wrap = .5; }`;
-export function breath(b, sprigs, { skin = 'breath', size = 0.036, color = '#6d8448' } = {}) {
+export function breath(b, sprigs, { skin = 'breath', size = 0.036, color = '#6d8448', avoid = [] } = {}) {
+  // keep sprigs out of the flower heads: avoid = [[x, y, z, radius], …]
+  const clear = (p, gap) => {
+    for (let n = 0; n < 4; n++) for (const [x, y, z, r] of avoid) {
+      const d = sub(p, [x, y, z]), l = len(d) || 1e-3;
+      if (l < r + gap) p = mad([x, y, z], d, (r + gap) / l);
+    }
+    return p;
+  };
   const tiny = (u, v, open) => { // five round petals in one little cup
     const a = v * PI, lobe = 0.62 + 0.38 * sqrt(abs(cos(a * 2.5))), r = u * lobe * mix(0.45, 1, open);
     return [r * cos(a), 0.5 * u * u * (1.4 - open) - 0.12 * sin(u * PI), r * sin(a)];
   };
-  const m = b.mesh({ at: tiny, nu: 4, nv: 21, keys: 2, skin, closed: true }), R = b.rnd;
-  for (const { from, to, n = 7, r = 0.13, grow = [0.4, 1.1] } of sprigs) {
-    const d = norm(sub(to, from)), fork = mad(to, d, -r * 1.5);
+  const m = b.mesh({ at: tiny, nu: 4, nv: 21, keys: 2, skin, closed: true, shadow: false }), R = b.rnd;
+  for (const { from, to: want, n = 7, r = 0.13, grow = [0.4, 1.1] } of sprigs) {
+    const to = clear(want, r * 0.7), d = norm(sub(to, from)), fork = mad(to, d, -r * 1.5);
     b.thread({ p: [from, mad(from, sub(fork, from), 0.35), mad(fork, d, -r), fork], r: 0.007, r1: 0.005, grow, color });
     for (let i = 0; i < n; i++) {
-      const a = i * 2.4 + R(), q = sqrt((i + 0.6) / n) * r, end = add(to, [cos(a) * q + R.sym(0.01), R.range(-0.4, 0.5) * r, sin(a) * q]);
+      const a = i * 2.4 + R(), q = sqrt((i + 0.6) / n) * r, end = clear(add(to, [cos(a) * q + R.sym(0.01), R.range(-0.4, 0.5) * r, sin(a) * q]), size);
       b.thread({ p: [fork, mad(fork, d, r * 0.5), mad(end, norm(sub(end, fork)), -r * 0.4), end], r: 0.0045, r1: 0.003, grow: [grow[1] - 0.15, grow[1] + 0.3], color });
       b.put(m, { pos: end, rot: qMul(qAxis([R.sym(), 0, R.sym()], R.range(0.2, 0.9)), qAxis([0, 1, 0], R() * 6)), scale: size * R.range(0.75, 1.2), from: grow[1] + 0.3, to: grow[1] + 0.8, appear: [grow[1] + 0.15 + i * 0.02, grow[1] + 0.4 + i * 0.02], tint: R() });
     }

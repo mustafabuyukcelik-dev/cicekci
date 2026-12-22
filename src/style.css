@@ -47,10 +47,10 @@ body { margin: 0; -webkit-tap-highlight-color: transparent; background: var(--bg
   padding: 8px 14px; border-radius: 999px; white-space: nowrap;
 }
 .hint {
-  display: none; position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 3; pointer-events: none;
-  font: 11px var(--mono); color: #cdbfc7; background: rgba(5, 4, 7, 0.6); padding: 4px 10px; border-radius: 999px;
-  white-space: nowrap; transition: opacity 0.6s;
+  display: none; position: absolute; left: 0; right: 0; top: 0; z-index: 3; pointer-events: none; padding: 8px 12px; text-align: center;
+  font: 11px/1.5 var(--mono); color: #f3c3d0; background: #0c080c; white-space: nowrap; transition: opacity 0.6s; animation: hint 0.5s both;
 }
+@keyframes hint { from { opacity: 0; } }
 .hint.gone { opacity: 0; }
 @media (hover: none) and (pointer: coarse) { .hint { display: block; } }
 /* side-by-side layouts: centre the badge over the flower, not the code panel */
@@ -151,5 +151,4 @@ body { margin: 0; -webkit-tap-highlight-color: transparent; background: var(--bg
   .code-head { padding: 5px 12px; font-size: 10.5px; }
   .code-body { font-size: 10.5px; line-height: 1.5; }
   .ln .no { flex-basis: 34px; padding-right: 9px; }
-  .hint { left: 29%; bottom: auto; top: calc(10px + env(safe-area-inset-top)); display: none; }
 }

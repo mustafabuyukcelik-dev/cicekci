@@ -132,7 +132,10 @@ function setPaused(p) {
 function hideHint() {
   hintEl.classList.add('gone');
 }
-setTimeout(hideHint, 7000);
+// once per visitor, for three seconds, on the title bar of the code panel
+let seen = true;
+try { seen = !!localStorage.getItem('ipucu'); localStorage.setItem('ipucu', '1'); } catch { /* private mode */ }
+if (seen) hintEl.remove(); else setTimeout(hideHint, 3600);
 
 let touch = null;
 // gestures work anywhere on the hero except the thumbnail strip

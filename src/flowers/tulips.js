@@ -17,8 +17,8 @@ export function build(b) {
   const outer = b.mesh({ at: petal, nu: 22, nv: 13, kinds: 6, skin: 'petal' });
   const heart = b.mesh({ at: pistil, nu: 8, nv: 9, keys: 2, skin: 'pistil', closed: true });
 
-  HEADS.forEach(([x, y, z, size, open, lx, lz], i) => {
-    const dir = norm([lx, 1, lz]), base = mad([x, y, z], dir, -0.27 * size);
+  HEADS.forEach(([x, y, z, full, loose, lx, lz], i) => {
+    const size = full * 0.9, open = loose * 0.6, dir = norm([lx, 1, lz]), base = mad([x, y, z], dir, -0.27 * size);
     const a = i * 2.4, tie = [cos(a) * 0.07, 0, sin(a) * 0.05];
     const bone = b.stem({ from: [-x * 0.22, -0.6, -z * 0.2], tie, to: base, dir, size, spin: i * 1.9, r: 0.03, r1: 0.024,
       grow: [0.02 * i, 0.85 + 0.01 * i], sway: 0.7, color: '#5b8a34', tip: '#8fae58' });
@@ -35,8 +35,8 @@ export function build(b) {
     b.put(leaves, { pos: [cos(a) * 0.08, 0.02, sin(a) * 0.08], turn: -a, tilt: b.rnd.range(0.05, 0.3), scale: b.rnd.range(0.9, front ? 1.02 : 1.6), kind: i % 3,
       appear: [0.25 + i * 0.03, 0.9 + i * 0.02], from: 0.5, to: 1.5, open: b.rnd.range(0.5, 1), tint: b.rnd() });
   }
-  breath(b, [[-0.5, 2.14, -0.2], [0.18, 2.24, -0.3], [0.66, 2.02, -0.2], [-0.76, 1.72, 0.0], [-0.3, 1.88, 0.0], [0.4, 1.66, 0.22], [-0.06, 1.42, 0.42], [0.88, 1.68, 0.02], [0.1, 1.4, 0.46]]
-    .map((to) => ({ from: [0, 0.05, 0], to, n: 8, r: 0.12 })));
+  breath(b, [[-0.32, 2.12, -0.3], [0.2, 2.1, -0.34], [0.7, 1.96, -0.2], [-0.72, 1.76, 0.0], [-0.38, 1.6, 0.1], [0.42, 1.66, 0.14], [-0.14, 1.42, 0.3], [0.86, 1.46, 0.02], [0.14, 1.3, 0.38]]
+    .map((to) => ({ from: [0, 0.05, 0], to, n: 8, r: 0.12 })), { avoid: HEADS.map(([x, y, z, s]) => [x, y, z, 0.31 * s]) });
 
   const paper = b.mesh({ at: wrap, nu: 28, nv: 72, keys: 4, kinds: 3, skin: 'kraft' });
   b.put(paper, { kind: 0, from: 0.95, to: 1.6, appear: [0.9, 1.2] });
@@ -49,14 +49,14 @@ export function build(b) {
 
 // ── bloom: one petal of an egg-shaped cup ──
 // u runs from the stem to the tip, v from edge to edge, open 0 = bud .. 1 = open
-const RADIUS = [curve([0, 0.05], [0.08, 0.55], [0.25, 0.93], [0.45, 1], [0.72, 0.88], [0.9, 0.66], [1, 0.46]),
-  curve([0, 0.05], [0.08, 0.55], [0.25, 0.96], [0.5, 1.1], [0.78, 1.07], [0.92, 0.98], [1, 0.9])];
+const RADIUS = [curve([0, 0.05], [0.08, 0.55], [0.25, 0.93], [0.45, 1], [0.72, 0.87], [0.9, 0.62], [0.97, 0.5], [1, 0.52]),
+  curve([0, 0.05], [0.08, 0.55], [0.25, 0.96], [0.5, 1.1], [0.78, 1.06], [0.92, 0.98], [0.97, 0.98], [1, 1.06])];
 const HEIGHT = curve([0, 0], [0.08, 0.02], [0.25, 0.15], [0.5, 0.44], [0.8, 0.82], [1, 1]);
-const WIDTH = curve([0, 0.5], [0.15, 0.95], [0.42, 1.12], [0.7, 1.1], [1, 1.15]); // half angle, radians
+const WIDTH = curve([0, 0.5], [0.15, 0.95], [0.42, 1.16], [0.7, 1.24], [0.88, 1.4], [1, 1.55]); // half angle, radians
 
 function petal(u, v, open, k) {
   const inner = k > 2, s = 1 - (1 - u) ** 1.6; // more vertices near the tip
-  const q = max0(s - 0.4) / 0.6, tip = 0.86 * sqrt(1 - pow(q, 2.6)) + 0.14 * (1 - q); // broad, then softly pointed
+  const q = max0(s - 0.55) / 0.45, tip = 0.9 * sqrt(1 - pow(q, 2.8)) + 0.1 * (1 - q); // broad, then round
   const a = v * WIDTH(s) * tip * (inner ? 0.94 : 1);
   let r = 0.245 * mix(RADIUS[0](s), RADIUS[1](s), open) * (inner ? 0.88 : 1);
   r *= 1 + 0.05 * v * v * (inner ? 0.4 : 1) * smooth(0.1, 0.5, s); // edges stand off the petal below
@@ -77,13 +77,14 @@ const RIM = [curve([0, 1.62], [0.24, 1.74], [0.34, 1.86], [0.43, 1.66], [0.62, 1
   curve([0, 1.4], [0.26, 1.58], [0.35, 1.68], [0.44, 1.48], [0.62, 1.06], [0.84, 0.54], [0.96, 0.31], [1.06, 0.3]),
   curve([0, 1.2], [0.28, 1.42], [0.36, 1.5], [0.46, 1.28], [0.62, 0.92], [0.84, 0.42], [0.96, 0.2], [1.06, 0.19])];
 function wrap(u, v, open, k) {
-  const t = abs(v) * 1.05, a = v * PI * 1.05, rim = RIM[k](t);
+  // v = 0 is the front; the seam is hidden at the back
+  const t = 1.03 - sqrt(v * v + 0.0012), a = v * PI * 1.03, rim = RIM[k](t);
   const up = min1(u / 0.86), over = smooth(0.86, 1, u), fold = max0(u - 0.86) / 0.14;
   let y = rim * up - (0.09 + 0.07 * rim) * fold;
-  const cone = 0.12 + 0.6 * pow(max0(y), 0.88) + 0.04 * k;
-  const pleat = 0.075 * abs(sin(a * 6.5 + k * 0.7 + y * 0.3)) * exp(-y * 0.75) + 0.022 * sin(a * 3 + k * 2) * up * up + 0.01 * wave(a * 4, k) * up;
-  const r = (cone + pleat + 0.045 * sin(min1(fold * 1.4) * PI * 0.5) + (v > 0 ? 0.02 : 0) * smooth(0.8, 1, t)) * mix(1.22, 1, open);
-  return [r * sin(a) * 1.02, y * mix(0.5, 1, open) - 0.02, -r * cos(a) * 0.78];
+  const cone = 0.12 + 0.6 * pow(max0(y), 0.88) + 0.054 * k;
+  const pleat = 0.07 * abs(sin(a * 6.5 + 0.8 + y * 0.3)) * exp(-y * 0.75) + 0.022 * sin(a * 3 + 1) * up * up + 0.01 * wave(a * 4, 3) * up;
+  const r = (cone + pleat + 0.045 * sin(min1(fold * 1.4) * PI * 0.5) + (v > 0 ? 0.025 : 0) * smooth(0.2, 0, t)) * mix(1.12, 1, open);
+  return [-r * sin(a) * 1.02, y * mix(0.5, 1, open) - 0.02, r * cos(a) * 0.78];
 }
 function skirt(u, v, open) {
   const a = v * PI, pleat = cos(a * 11 + 0.6 * sin(a * 2));
@@ -103,15 +104,15 @@ void skin(inout Surf s){
   float u = s.uv.x, v = s.uv.y, x = across(s.uv), n = s.seed * 40.;
   float streak = noise(vec2(x * 15. + n, u * 1.6)) * .55 + noise(vec2(x * 40. + n, u * 2.4)) * .45;
   // cream comes in from the rim and the tip, in feathers along the veins
-  float rim = smoothstep(.34, .98, abs(v) + .5 * (streak - .5) + .12 * u) * smoothstep(.1, .45, u);
-  float tip = smoothstep(.42, .95, u + .42 * (streak - .5) - .08 * cos(v * 3.));
+  float rim = smoothstep(.54, 1.04, abs(v) + .34 * (streak - .5) + .1 * u) * smoothstep(.15, .6, u);
+  float tip = smoothstep(.58, 1.0, u + .3 * (streak - .5) - .06 * cos(v * 3.));
   float cream = clamp(rim + tip, 0., 1.);
-  vec3 rose = mix(${rgb('#cf3b56')}, ${rgb('#e27488')}, .55 * streak + .3 * s.tint);
-  rose = mix(rose, ${rgb('#c02a4a')}, smoothstep(.6, .1, u) * .55);
-  vec3 c = mix(rose, ${rgb('#f0cfc3')}, cream * .85);
+  vec3 rose = mix(${rgb('#bf3450')}, ${rgb('#dc7386')}, .55 * streak + .4 * s.tint);
+  rose = mix(rose, ${rgb('#9c1f3e')}, smoothstep(.7, .05, u) * .6);
+  vec3 c = mix(rose, ${rgb('#edcdbf')}, cream * .78);
   c = mix(c, ${rgb('#e9d9a0')}, smoothstep(.1, .0, u) * .6);
   if (s.side < 0.) c = mix(c, ${rgb('#9c2c48')}, .4);          // deeper inside the cup
-  s.col = c * (.9 + .16 * streak);
+  s.col = c * (.93 + .1 * streak);
   s.trans = mix(c, ${rgb('#f0566a')}, .5) * .6;
   s.rough = .5; s.spec = .75; s.sheen = .8; s.wrap = .5; s.rim = .7;
 }`,

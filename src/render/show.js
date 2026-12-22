@@ -87,7 +87,7 @@ export class Show {
     this.canvas.style.visibility = this.isNew(i) ? '' : 'hidden';
     this.onChange?.(i, this.flowers[i]);
     // forget flowers that are far away
-    for (const [k, U] of this.built) if (this.built.size > 4 && k !== i && k !== was) { this.r.dispose(U); this.built.delete(k); }
+    for (const [k, U] of this.built) if (this.built.size > (this.lite ? 4 : 7) && k !== i && k !== was) { this.r.dispose(U); this.built.delete(k); }
     if (!this.still) this.prepare(i + 1);
   }
 
@@ -111,6 +111,8 @@ export class Show {
     if (!this.isNew(this.index)) { this.legacy?.frame(dt, this.elapsed, TOTAL); return; }
     if (this.U) this.draw();
     if (this.mix < 1) this.mix = Math.min(1, this.mix + dt / TIME.change);
+    // nothing else to do: have the flower on the other side ready as well
+    if (!this.jobs.size && !this.still && this.elapsed > 4) this.prepare(this.index - 1);
     this.adapt(real);
   }
 
@@ -121,7 +123,8 @@ export class Show {
     const v = U.view;
     // start a touch closer and settle back
     const cam = r.camera(v, drift, pitch + (this.still ? 0 : 0.02 * Math.sin(time * 0.17)), mix(0.93, 1, smooth(0, 2, T)));
-    const world = { w: (v.half * 2 * this.css[0] * (this.panel || 1)) / this.css[1] / v.ky, h: (v.half * 2) / v.ky, y: v.cy };
+    // where petals may fall, in world units: the flower's own rectangle
+    const [x0, y0, x1, y1] = this.rect, world = { h: v.half * 2, w: (v.half * 2 * (x1 - x0) * this.css[0]) / ((y1 - y0) * this.css[1]), y: v.cy, wide: this.panel < 1 };
     U.scene.pose(T, time, { frame: world, still: this.still, wind: meta.wind ?? 1 });
     r.draw({ U, T, time, cam, frame: v, look, panel: this.panel ?? 2, drift, raw: this.raw, mix: this.mix, motes: this.motes(meta.motes, drift, T), glints: this.glints(meta.glints ?? 2, cam, T, U) });
   }

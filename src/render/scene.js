@@ -4,7 +4,7 @@
 //   b.stem({ from, tie, to, dir, ... })         a stem; returns the bone that carries its head
 //   b.put(mesh, { bone, turn, ... })            one instance of a mesh
 // The result is plain typed arrays; renderer.js uploads them.
-import { clamp, mix, add, sub, mul, mad, norm, qMul, qUp, qRot, bezier, bezierDir, rng, linear, smooth, len } from './math.js';
+import { max, clamp, mix, add, sub, mul, mad, norm, qMul, qUp, qRot, bezier, bezierDir, rng, linear, smooth, len } from './math.js';
 
 const ID = [0, 0, 0, 1];
 export const INST = 24; // floats per instance
@@ -84,9 +84,9 @@ export class Builder {
   }
 
   // a surface: at(u 0..1, v -1..1, open 0..1, kind)
-  mesh({ at, nu = 16, nv = 9, keys = 5, kinds = 1, skin = 'petal', closed = false, shadow = true, ao = true, glass = false }) {
+  mesh({ at, nu = 16, nv = 9, keys = 5, kinds = 1, skin = 'petal', closed = false, shadow = true, ao = true, glass = false, water = false }) {
     if (this.lite) { nu = Math.max(4, Math.round(nu * 0.8)); nv = Math.max(4, Math.round(nv * 0.8)); }
-    const m = { at, nu, nv, keys, kinds, skin, closed, shadow, ao, glass, list: [], ...grid(nu, nv) };
+    const m = { at, nu, nv, keys, kinds, skin, closed, shadow, ao, glass, water, list: [], ...grid(nu, nv) };
     this.meshes.push(m);
     return m;
   }
@@ -99,7 +99,7 @@ export class Builder {
       const a = turn / 2, t = -tilt / 2;
       q = qMul([0, Math.sin(a), 0, Math.cos(a)], [0, 0, Math.sin(t), Math.cos(t)]);
     }
-    m.list.push([...q, ...pos, scale, from, to, open, kind, curl, width, seed, bone, appear[0], appear[1], tint, shade, twist, o.gloss ?? 1, 0, 0]);
+    m.list.push([...q, ...pos, scale, from, to, open, kind, curl, width, seed, bone, appear[0], appear[1], tint, shade, twist, o.gloss ?? 1, m.list.length, 0]);
     return this;
   }
 
@@ -191,16 +191,21 @@ export class Builder {
         scale = b.size * mix(b.budSize * up, 1, full) * (still ? 1 : 1 + 0.006 * Math.sin(time * 1.1 + s));
       } else if (b.kind === 'fall' && frame) {
         const f = this.fallers, r = (k) => { const x = Math.sin(b.i * 91.7 + k * 47.3) * 9341.7; return x - Math.floor(x); };
-        const speed = mix(0.1, 0.2, r(1)), span = frame.h * 1.35;
+        const speed = mix(0.1, 0.2, r(1)), span = frame.h;
         const y = frame.y + span / 2 - ((r(2) * span + time * speed) % span);
-        const z = mix(-1.6, 1.3, r(3));
+        let z = mix(-1.6, 1.3, r(3));
         // keep the middle free: petals drift down beside the bouquet, or behind it
-        let x = (r(4) * 2 - 1) * frame.w * 0.43;
-        if (z > -0.6 && Math.abs(x) < frame.w * 0.26) x += Math.sign(x || 1) * frame.w * 0.17;
+        let x = (r(4) * 2 - 1) * frame.w * 0.46;
+        if (Math.abs(x) < frame.w * 0.2) x += Math.sign(x || 1) * frame.w * 0.12;
+        if (Math.abs(x) < frame.w * 0.36) z = -1.1 - 0.5 * r(3);
         pos = [x + 0.12 * Math.sin(time * 0.5 + b.i * 2.1), y, z];
         const a = time * mix(0.35, 0.9, r(5)) + b.i, c = time * mix(0.2, 0.6, r(6)) + b.i * 1.7;
         rot = qMul([Math.sin(a / 2), 0, 0, Math.cos(a / 2)], [0, Math.sin(c / 2) * 0.6, Math.sin(c / 2) * 0.8, Math.cos(c / 2)]);
-        scale = f.scale * mix(0.7, 1.15, r(7)) * smooth(f.from, f.from + 0.4, T);
+        // they shrink away before they reach the wordmark, the title or the selector
+        const h = (y - frame.y) / frame.h + 0.5, w = pos[0] / frame.w + 0.5;
+        const free = smooth(0.03, 0.14, h) * smooth(0.98, 0.88, h) * smooth(0, 0.05, w) * smooth(1, 0.95, w);
+        const title = frame.wide ? smooth(0.2, 0.32, max(h, w - 0.16)) * smooth(0.12, 0.2, max(1 - h, w)) : 1;
+        scale = f.scale * mix(0.7, 1.15, r(7)) * smooth(f.from, f.from + 0.4, T) * free * title;
       }
       out.set([...rot, ...pos, scale], i * 8);
     });
@@ -212,7 +217,7 @@ export class Builder {
     this.pose(2.6, 0, { still: true });
     const B = this.boneData, bone = (i, p) => add(mul(qRot([B[i * 8], B[i * 8 + 1], B[i * 8 + 2], B[i * 8 + 3]], p), B[i * 8 + 7]), [B[i * 8 + 4], B[i * 8 + 5], B[i * 8 + 6]]);
     for (const m of this.meshes) {
-      if (m.fall || m.list.length > 500) continue; // swarms of tiny parts sit inside the flower
+      if (m.fall || m.water || m.list.length > 500) continue; // swarms of tiny parts sit inside the flower
       const f = new Float32Array(m.data.buffer), n = m.nu * m.nv, su = Math.max(1, (m.nu / 5) | 0), sv = Math.max(1, (m.nv / 4) | 0);
       for (const I of m.list) {
         const k = I[11], base = (k * m.keys + Math.round(I[10] * (m.keys - 1))) * n;

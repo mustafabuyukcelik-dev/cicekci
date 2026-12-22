@@ -5,10 +5,10 @@ import { bow, blade, leaf, satin } from '../render/parts.js';
 // ── grow: thin stems cross under the bow and fan out below it ──
 // [x, y, z, size, where it looks x y z]   (the tie is at the origin)
 const HEADS = [
-  [0.18, 0.94, 0.4, 1.24, 0.04, 0.28, 1], [0.36, 1.94, -0.06, 1.14, 0.2, 0.36, 0.9], [-0.33, 1.77, -0.02, 1.14, -0.16, 0.95, 0.75],
-  [0.22, 1.54, -0.14, 1.12, -0.3, 0.8, 0.7], [-0.62, 1.38, -0.02, 1.0, -0.75, 0.42, 0.7], [-0.25, 1.32, 0.2, 1.14, -0.02, 0.74, 0.8],
-  [0.62, 1.42, -0.18, 1.06, 0.8, 0.3, 0.55], [0.66, 0.96, 0.0, 1.06, 0.9, 0.06, 0.65], [-0.46, 1.02, 0.02, 1.0, -0.4, 0.62, 0.8],
-  [-0.54, 0.62, 0.32, 0.96, -0.4, 0.24, 0.9], [0.02, 1.72, -0.34, 0.9, 0.05, 0.75, 0.6],
+  [0.2, 0.98, 0.44, 1.22, 0.06, 0.28, 1], [0.42, 1.9, -0.06, 1.1, 0.24, 0.42, 0.9], [-0.3, 1.86, -0.04, 1.12, -0.2, 0.7, 0.8],
+  [0.13, 1.5, 0.12, 1.08, 0.0, 0.5, 0.9], [-0.86, 1.4, -0.06, 1.02, -0.8, 0.46, 0.7], [-0.42, 1.3, 0.24, 1.12, -0.22, 0.4, 0.9],
+  [0.76, 1.42, -0.04, 1.06, 0.6, 0.4, 0.75], [0.84, 0.88, 0.02, 1.0, 0.85, 0.1, 0.7], [-0.86, 0.9, 0.02, 0.98, -0.75, 0.2, 0.7],
+  [-0.36, 0.72, 0.36, 1.0, -0.2, 0.2, 0.95], [0.04, 2.14, -0.36, 0.92, 0.05, 0.85, 0.5],
 ];
 const DISC = 0.1;
 
@@ -92,10 +92,10 @@ void skin(inout Surf s){
 }`,
   floret: /* glsl */ `
 void skin(inout Surf s){
-  float q = s.tint; vec3 c = mix(${rgb('#a8560c')}, ${rgb('#e8930f')}, smoothstep(.12, .5, q)); c = mix(c, ${rgb('#fbb01f')}, smoothstep(.55, 1., q));
-  s.col = c * mix(.35, 1.1, s.uv.x) * (.8 + .4 * s.seed); s.trans = c * .3; s.rough = .5; s.spec = .5; s.wrap = .4;
+  float q = s.tint; vec3 c = mix(${rgb('#b87414')}, ${rgb('#e89a14')}, smoothstep(.12, .5, q)); c = mix(c, ${rgb('#fbb01f')}, smoothstep(.55, 1., q));
+  s.col = c * mix(.35, 1.1, s.uv.x) * (.8 + .4 * s.seed); s.trans = c * .4; s.glow = c * ${rgb('#c8a040')} * .12; s.rough = .5; s.spec = .5; s.wrap = .5;
 }`,
-  disc: `void skin(inout Surf s){ s.col = ${rgb('#6a3408')}; }`,
+  disc: `void skin(inout Surf s){ s.col = ${rgb('#8a5a12')}; s.trans = s.col * .3; }`,
   calyx: `void skin(inout Surf s){ s.col = mix(${rgb('#5d8436')}, ${rgb('#8fae5a')}, .5 + .5 * cos(s.uv.y * 40.)); s.trans = s.col * .3; }`,
   leaf: leaf('#2c5c28', '#5f9440', '#a3c070'),
   ribbon: satin('#f6c49c', '#cf8a5e'),
