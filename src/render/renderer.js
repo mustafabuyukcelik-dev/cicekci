@@ -219,8 +219,8 @@ export class Renderer {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32UI, m.texW, m.texH, 0, gl.RGBA_INTEGER, gl.UNSIGNED_INT, m.data);
         shared.set(m, g.vt); U.own.push([null, null, g.vt]);
       }
-      // hand the driver one material at a time
-      while (!this.ready(g.main())) yield 'wait';
+      // hand the driver one material per frame; when nobody is waiting, let it finish each one first
+      while (this.bakeStep === 1 && !this.ready(g.main())) yield 'wait';
       yield 'wait';
     }
     if (scene.stems.length) make({ stem: true, count: scene.stems.length, skin: 'stem' }, this.stemUV, this.stemIX, scene.stemData, STEM);

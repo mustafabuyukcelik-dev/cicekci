@@ -10,7 +10,11 @@ let p = await open('?f=tulips&hold&debug'); const t0 = Date.now(); await ready(p
 await p.waitForTimeout(1500);
 console.log('geçiş', JSON.stringify(await p.evaluate(async () => {
   const s = window.__show, out = [];
-  for (const i of [2, 8, 0, 2]) { s.select(i); const a = performance.now(); let l = a, worst = 0, shown = 0; await new Promise((ok) => { const f = (n) => { worst = Math.max(worst, n - l); l = n; if (!shown && s.index === i) shown = n - a; n - a < 1300 ? requestAnimationFrame(f) : ok(); }; requestAnimationFrame(f); }); out.push({ i, gosterme: Math.round(shown), enUzunKare: Math.round(worst) }); }
+  for (const i of [2, 8, 0, 2]) { // until the flower is really on screen, plus half a second
+    const a = performance.now(); let l = a, worst = 0, shown = null; s.select(i);
+    while (performance.now() - a < 5000 && (shown === null || performance.now() - a < shown + 500)) { await new Promise(requestAnimationFrame); const n = performance.now(); worst = Math.max(worst, n - l); l = n; if (shown === null && s.index === i) shown = Math.round(n - a); }
+    out.push({ i, gosterme: shown, enUzunKare: Math.round(worst) });
+  }
   return out;
 })));
 // 2. context loss and recovery
