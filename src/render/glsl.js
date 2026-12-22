@@ -108,7 +108,7 @@ uniform vec3 uEye, uKey, uKeyCol, uFill, uFillCol, uRim, uRimCol, uSky, uGround;
 uniform sampler2DShadow uShadow; uniform sampler2D uShadowZ; uniform mat4 uLightVP; uniform vec4 uShadowP; // texel, bias, softness, reach
 out vec4 o;
 struct Surf {
-  vec2 uv; float side, seed, tint, open, kind, facing; vec3 P, N, V, base; // side +1 = outside of the petal; facing = N.V
+  vec2 uv; float side, seed, tint, open, kind, facing; vec3 P, N, V, base, form; // form = the smooth surface without relief; side +1 = outside of the petal; facing = N.V
   vec3 col, trans, glow; float rough, spec, sheen, wrap, rim, thin, aniso;
 };
 ${skin}
@@ -141,7 +141,7 @@ void main(){
     vec3 r1 = cross(dy, N), r2 = cross(N, dx); float det = dot(dx, r1);
     N = normalize(abs(det) * N - sign(det) * (hx * r1 + hy * r2) * s.side); }
 #endif
-  s.N = N; s.V = V; s.facing = clamp(dot(N, V), 0., 1.);
+  s.N = N; s.V = V; s.form = Ng; s.facing = clamp(dot(N, V), 0., 1.);
   s.col = vec3(.5); s.trans = vec3(0.); s.glow = vec3(0.); s.rough = .55; s.spec = .5; s.sheen = 0.; s.wrap = .2; s.rim = 1.; s.thin = 0.; s.aniso = 0.;
   skin_${name}(s);
   float a0 = mix(1., vI.w, .999);

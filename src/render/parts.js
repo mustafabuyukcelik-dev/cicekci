@@ -19,8 +19,9 @@ float relief(vec2 uv, float seed){ // fine creases that gather into the knot
 }
 void skin(inout Surf s){
   float hem = smoothstep(.93, .97, abs(s.uv.y)) * step(s.kind, 3.5);
-  s.col = mix(${rgb(deep)}, ${rgb(color)}, .35 + .65 * smoothstep(.1, .85, s.facing)) * mix(1., .82, hem);
-  s.trans = ${rgb(color)} * .22; s.rough = .5; s.spec = 3.2; s.sheen = 1.1; s.wrap = .12; s.rim = .5;
+  float sheen = smoothstep(.45, .98, s.facing + .1 * noise(vec2(s.uv.y * 6. + s.seed * 20., s.uv.x * 2.)));
+  s.col = mix(${rgb(deep)}, ${rgb(color)}, .25 + .75 * sheen) * mix(1., .8, hem);
+  s.trans = ${rgb(color)} * .22; s.rough = .46; s.spec = 5.5; s.sheen = 1.2; s.wrap = .06; s.rim = .5;
 }`;
 
 export const leaf = (dark, light, vein = light) => /* glsl */ `
@@ -55,7 +56,7 @@ export function bow(b, { pos = [0, 0, 0], size = 1, skin = 'ribbon', bone = 0, w
     const full = smooth(0.02, 0.62, out), g = (1 - full) ** 1.4;
     const w = wide * mix(0.26, 1, full) * h * (1 - 0.1 * out * out);
     const x = loop * h * out * o * (1 - 0.1 * v * v * out) + 0.02;
-    const folds = cos(v * PI * 2.5 + k * 1.3) * 0.045 * g + cos(v * PI * 1.2 + 0.5 + k) * 0.05 * out * (1 - out * 0.6);
+    const folds = cos(v * PI * 2.5 + k * 1.3) * 0.045 * g + cos(v * PI * 1.5 + 0.5 + k) * 0.06 * out * (1 - out * 0.6);
     const y = v * w * o + lift * x * (1.1 - x) + 0.03 * sin(u * PI) - 0.06 * x * x;
     const z = 0.05 + side * 0.15 * o * (0.7 + 0.3 * cos(v * 1.4)) + folds * (u < 0.5 ? 1 : 0.6) - v * 0.1 * out;
     return [s * x, y + s * 0.02, z];
@@ -65,14 +66,14 @@ export function bow(b, { pos = [0, 0, 0], size = 1, skin = 'ribbon', bone = 0, w
     const t = u * (1 - 0.17 * (1 - abs(v)) * smooth(0.6, 1, u)); // swallow-tail end
     const full = smooth(0, 0.7, t), w = wide * mix(0.2, 0.86, full);
     const sway = 0.05 * sin(t * 5.2 + k * 2) * t, roll = 0.55 * sin(t * 3.4 + k * 1.9 + 0.4) * t;
-    const folds = cos(v * PI * 2 + k) * 0.032 * (1 - full * 0.75) + 0.05 * sin(v * 2.2 + t * 3 + k) * full;
+    const folds = cos(v * PI * 2 + k) * 0.034 * (1 - full * 0.6) + 0.06 * sin(v * 2.6 + t * 3 + k) * full;
     const cx = s * (spread * t * (1.25 - 0.35 * t)) + s * sway;
     return [cx + v * w * cos(roll) + folds * sin(roll), -len * t - v * w * 0.22 * s, 0.1 + 0.1 * sin(t * 2.6) + folds + v * w * sin(roll)];
   };
   const K = (u, v, open) => { // the knot: a small pillow with folds across it
     const a = (u - 0.5) * PI, c = pow(cos(a), 0.55), b0 = v * PI, q = (x) => sign(x) * pow(abs(x), 0.75);
     const pinch = 1 - 0.1 * cos(b0 * 6) * c;
-    return [q(cos(b0)) * 0.1 * c * pinch, 0.112 * q(sin(a)), 0.05 + q(sin(b0)) * 0.1 * c * pinch].map((x, i) => (i === 2 ? x : x * mix(0.4, 1, open)));
+    return [q(cos(b0)) * 0.082 * c * pinch, 0.092 * q(sin(a)) + 0.01 * cos(b0 * 5) * c, 0.05 + q(sin(b0)) * 0.1 * c * pinch].map((x, i) => (i === 2 ? x : x * mix(0.4, 1, open)));
   };
   const loops = b.mesh({ at: L, nu: 34, nv: 17, keys: 4, kinds: 2, skin });
   const tails = b.mesh({ at: T, nu: 26, nv: 15, keys: 4, kinds: 2, skin });

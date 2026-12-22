@@ -32,7 +32,7 @@ export function build(b) {
   const leaves = b.mesh({ at: blade({ wide: 0.15, lean: 0.16, curl: 0.22, fold: 0.5 }), nu: 20, nv: 7, keys: 4, kinds: 3, skin: 'leaf' });
   for (let i = 0; i < 22; i++) {
     const a = i * 2.4 + 0.3, front = sin(a) > -0.2;
-    b.put(leaves, { pos: [cos(a) * 0.08, 0.02, sin(a) * 0.08], turn: -a, tilt: b.rnd.range(0.05, 0.3), scale: b.rnd.range(0.9, front ? 1.15 : 1.6), kind: i % 3,
+    b.put(leaves, { pos: [cos(a) * 0.08, 0.02, sin(a) * 0.08], turn: -a, tilt: b.rnd.range(0.05, 0.3), scale: b.rnd.range(0.9, front ? 1.02 : 1.6), kind: i % 3,
       appear: [0.25 + i * 0.03, 0.9 + i * 0.02], from: 0.5, to: 1.5, open: b.rnd.range(0.5, 1), tint: b.rnd() });
   }
   breath(b, [[-0.5, 2.14, -0.2], [0.18, 2.24, -0.3], [0.66, 2.02, -0.2], [-0.76, 1.72, 0.0], [-0.3, 1.88, 0.0], [0.4, 1.66, 0.22], [-0.06, 1.42, 0.42], [0.88, 1.68, 0.02], [0.1, 1.4, 0.46]]
@@ -118,7 +118,7 @@ void skin(inout Surf s){
   pistil: `void skin(inout Surf s){ s.col = ${rgb('#b9b25a')}; s.trans = s.col * .3; }`,
   leaf: leaf('#3a6a2c', '#7aa850', '#b4cf84'),
   ribbon: satin('#e8798c', '#a83a54'),
-  breath: breathSkin(),
+  breath: breathSkin('#fbf6e6'),
   kraft: /* glsl */ `
 float relief(vec2 uv, float seed){ vec2 p = uv * vec2(9., 14.) + seed * 9.; return .006 * abs(noise(p) - .5) + .004 * abs(noise(p * 2.3 + 4.) - .5) + .0012 * noise(uv * vec2(160., 60.)); }
 void skin(inout Surf s){
