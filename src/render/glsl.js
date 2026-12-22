@@ -123,7 +123,7 @@ float shadowAt(vec3 P){
   float zb = 0., nb = 0.;
   for (int i = 0; i < 8; i++) { float z = texture(uShadowZ, s.xy + R * DISC[i] * uShadowP.w).r; if (z < s.z - .002) { zb += z; nb++; } }
   if (nb < .5) return 1.;
-  rad = clamp((s.z - zb / nb) * uShadowP.w * 5., uShadowP.x * 1.2, uShadowP.w);
+  rad = clamp((s.z - zb / nb) * uShadowP.w * 5., uShadowP.w * .22, uShadowP.w);
 #endif
   float v = 0.;
   for (int i = 0; i < TAPS; i++) v += texture(uShadow, vec3(s.xy + R * DISC[i] * rad, s.z));
@@ -133,7 +133,7 @@ vec3 bounce(float a, vec3 c){ return a / (1. - clamp(c, 0., .92) * (1. - a)); } 
 vec3 sky(vec3 n){ return mix(uGround, uSky, smoothstep(-1., 1., n.y)); }
 void main(){
   Surf s; s.uv = vUV; s.side = gl_FrontFacing ? 1. : -1.; s.seed = vI.x; s.tint = vI.y; s.open = vI.z; s.kind = vC.y; s.P = vP; s.base = vC.rgb;
-  vec3 N = normalize(vN) * s.side, V = normalize(uEye - vP);
+  vec3 N = normalize(vN) * s.side, Ng = N, V = normalize(uEye - vP);
   vec2 ao = s.side > 0. ? vAO : vAO.yx;
 #ifdef RELIEF
   { vec3 dx = dFdx(vP), dy = dFdy(vP); vec2 ux = dFdx(vUV), uy = dFdy(vUV);
@@ -147,10 +147,13 @@ void main(){
   float a0 = mix(1., vI.w, .999);
   float aF = pow(clamp(ao.x, 0., 1.), uAoPow) * a0, aB = pow(clamp(ao.y, 0., 1.), uAoPow) * a0;
   vec3 L = uKey; float nl = dot(N, L), nv = max(s.facing, .02);
-  float lit = shadowAt(vP + (N * (nl > 0. ? 1. : -1.) + L * 1.5) * uShadowP.y);
+  float ng = dot(Ng, L), lit = shadowAt(vP + (Ng * (ng > 0. ? 1. : -1.) * (1.6 - abs(ng)) + L) * uShadowP.y);
+  nl = mix(nl, ng, .35 * smoothstep(.35, .0, abs(ng))); // relief must not tear the edge of the shadow
   float d = max((nl + s.wrap) / (1. + s.wrap), 0.); d = mix(d, d * d, s.wrap * .5);
-  vec3 c = s.col * uKeyCol * d * lit;
-  c += s.trans * uKeyCol * clamp(-nl * 1.1 + .1, 0., 1.) * lit;
+  // round forms shade themselves softly: no hard cut where the surface turns away from the light
+  float soft = mix(lit, aF, smoothstep(.3, .0, ng));
+  vec3 c = s.col * uKeyCol * d * soft;
+  c += s.trans * uKeyCol * smoothstep(.0, .9, -nl) * lit;
   vec3 amb = sky(N) + uFillCol * max(dot(N, uFill) * .8 + .2, 0.);
   c += s.col * amb * bounce(aF, s.col);
   c += s.trans * (sky(-N) + uFillCol * max(-dot(N, uFill), 0.)) * aB * .8;
@@ -242,8 +245,8 @@ void main(){
   float soft = .75 / uCell; vec2 half_ = vec2(.5 - .5 / uCell, .5 - .62 / uCell);
   if (edge > .5) { vec2 d = g / s; q = vec2(dot(q, vec2(-d.y, d.x)), dot(q, d)) * .92; }
   vec2 b = smoothstep(half_ + soft * .5, half_ - soft * .5, abs(q)); float mark = b.x * b.y;
-  float cover = 4. * half_.x * half_.y, lo = mix(1., .58, uStrength * (1. - edge * .45)), hi = (1. - lo * (1. - cover)) / cover;
-  hi = min(hi, 1.6); c *= mix(vec3(lo), hi / (1. + c * (hi - 1.) * .9), mark); // bright cells never clip
+  float cover = 4. * half_.x * half_.y, lo = mix(1., .64, uStrength * (1. - edge * .45)), hi = (1. - lo * (1. - cover)) / cover;
+  hi = min(hi, 1.75); c *= mix(vec3(lo), hi / (1. + c * (hi - 1.) * .7), mark); // bright cells never clip
   c *= 1. - .05 * uStrength * float(id.y & 1);
   c += (h21(gl_FragCoord.xy + fract(uTime * .37) * 317.) - .5) * .022;
   o = vec4(c, 1.);

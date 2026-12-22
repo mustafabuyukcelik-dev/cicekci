@@ -1,16 +1,16 @@
-// Pembe Lale Buketi — eleven rose tulips in two layers of kraft paper
+// Pembe Lale Buketi — twelve rose tulips in two layers of kraft paper
 import { PI, sin, cos, abs, exp, pow, sqrt, mix, smooth, bump, curve, wave, hash, mad, norm, rgb } from '../render/math.js';
 import { bow, blade, leaf, satin, breath, breathSkin } from '../render/parts.js';
 
 // ── grow: stems cross at the tie, leaves rise between them ──
 // [x, y, z, size, openness, lean x, lean z]   (the tie is at the origin)
 const HEADS = [
-  [-0.12, 1.98, -0.42, 1.0, 0.3, -0.05, -0.1], [-0.52, 1.84, -0.3, 0.96, 0.42, -0.3, 0.05],
-  [0.47, 1.88, -0.34, 0.98, 0.25, 0.22, -0.1], [0.15, 1.72, -0.12, 0.9, 0.5, 0.12, 0.2],
-  [-0.24, 1.6, 0.1, 1.02, 0.34, -0.12, 0.3], [0.66, 1.52, -0.02, 0.94, 0.6, 0.55, 0.15],
-  [-0.72, 1.4, 0.0, 0.94, 0.28, -0.6, 0.2], [0.22, 1.34, 0.3, 1.06, 0.62, 0.1, 0.42],
-  [-0.44, 1.2, 0.3, 1.02, 0.4, -0.32, 0.42], [0.58, 1.16, 0.3, 1.04, 0.36, 0.38, 0.45],
-  [-0.06, 0.98, 0.48, 1.12, 0.74, -0.08, 0.6],
+  [-0.1, 2.12, -0.42, 0.98, 0.2, -0.05, -0.05], [-0.5, 1.96, -0.3, 0.94, 0.3, -0.25, 0.05],
+  [0.46, 2.0, -0.34, 0.96, 0.15, 0.2, -0.05], [0.18, 1.84, -0.14, 0.88, 0.36, 0.12, 0.15],
+  [-0.24, 1.72, 0.06, 0.98, 0.18, -0.1, 0.22], [0.66, 1.68, -0.04, 0.92, 0.42, 0.5, 0.1],
+  [-0.74, 1.54, -0.02, 0.92, 0.16, -0.5, 0.15], [0.21, 1.48, 0.26, 1.0, 0.4, 0.08, 0.32],
+  [-0.46, 1.34, 0.24, 0.98, 0.24, -0.26, 0.3], [0.62, 1.32, 0.2, 0.98, 0.2, 0.34, 0.3],
+  [-0.12, 1.16, 0.42, 1.04, 0.46, -0.08, 0.4], [0.36, 1.12, 0.4, 0.94, 0.14, 0.18, 0.38],
 ];
 
 export function build(b) {
@@ -30,12 +30,12 @@ export function build(b) {
   });
 
   const leaves = b.mesh({ at: blade({ wide: 0.15, lean: 0.16, curl: 0.22, fold: 0.5 }), nu: 20, nv: 7, keys: 4, kinds: 3, skin: 'leaf' });
-  for (let i = 0; i < 15; i++) {
+  for (let i = 0; i < 22; i++) {
     const a = i * 2.4 + 0.3, front = sin(a) > -0.2;
     b.put(leaves, { pos: [cos(a) * 0.08, 0.02, sin(a) * 0.08], turn: -a, tilt: b.rnd.range(0.05, 0.3), scale: b.rnd.range(0.9, front ? 1.15 : 1.6), kind: i % 3,
       appear: [0.25 + i * 0.03, 0.9 + i * 0.02], from: 0.5, to: 1.5, open: b.rnd.range(0.5, 1), tint: b.rnd() });
   }
-  breath(b, [[-0.5, 2.14, -0.2], [0.18, 2.24, -0.3], [0.66, 2.02, -0.2], [-0.76, 1.72, 0.0], [-0.3, 1.88, 0.0], [0.4, 1.66, 0.22], [-0.06, 1.42, 0.42], [0.88, 1.68, 0.02], [0.28, 0.98, 0.55], [-0.62, 1.02, 0.42]]
+  breath(b, [[-0.5, 2.14, -0.2], [0.18, 2.24, -0.3], [0.66, 2.02, -0.2], [-0.76, 1.72, 0.0], [-0.3, 1.88, 0.0], [0.4, 1.66, 0.22], [-0.06, 1.42, 0.42], [0.88, 1.68, 0.02], [0.1, 1.4, 0.46]]
     .map((to) => ({ from: [0, 0.05, 0], to, n: 8, r: 0.12 })));
 
   const paper = b.mesh({ at: wrap, nu: 28, nv: 72, keys: 4, kinds: 3, skin: 'kraft' });
@@ -73,16 +73,16 @@ function pistil(u, v) {
 }
 
 // kraft paper: tall behind the flowers, a deep V in front, the rim folded over
-const RIM = [curve([0, 1.62], [0.24, 1.74], [0.34, 1.86], [0.43, 1.66], [0.62, 1.28], [0.84, 0.76], [0.96, 0.52], [1.06, 0.5]),
-  curve([0, 1.4], [0.26, 1.58], [0.35, 1.68], [0.44, 1.48], [0.62, 1.1], [0.84, 0.62], [0.96, 0.4], [1.06, 0.38]),
-  curve([0, 1.2], [0.28, 1.42], [0.36, 1.5], [0.46, 1.28], [0.62, 0.94], [0.84, 0.48], [0.96, 0.28], [1.06, 0.26])];
+const RIM = [curve([0, 1.62], [0.24, 1.74], [0.34, 1.86], [0.43, 1.66], [0.62, 1.2], [0.84, 0.66], [0.96, 0.42], [1.06, 0.4]),
+  curve([0, 1.4], [0.26, 1.58], [0.35, 1.68], [0.44, 1.48], [0.62, 1.06], [0.84, 0.54], [0.96, 0.31], [1.06, 0.3]),
+  curve([0, 1.2], [0.28, 1.42], [0.36, 1.5], [0.46, 1.28], [0.62, 0.92], [0.84, 0.42], [0.96, 0.2], [1.06, 0.19])];
 function wrap(u, v, open, k) {
   const t = abs(v) * 1.05, a = v * PI * 1.05, rim = RIM[k](t);
   const up = min1(u / 0.86), over = smooth(0.86, 1, u), fold = max0(u - 0.86) / 0.14;
   let y = rim * up - (0.09 + 0.07 * rim) * fold;
   const cone = 0.12 + 0.6 * pow(max0(y), 0.88) + 0.04 * k;
-  const pleat = 0.03 * abs(sin(a * 4.5 + k)) * exp(-y * 1.1) + 0.022 * sin(a * 3 + k * 2) * up * up + 0.01 * wave(a * 4, k) * up;
-  const r = (cone + pleat + 0.045 * sin(min1(fold * 1.4) * PI * 0.5) + (v > 0 ? 0.02 : 0) * smooth(0.8, 1, t)) * mix(1.6, 1, open);
+  const pleat = 0.075 * abs(sin(a * 6.5 + k * 0.7 + y * 0.3)) * exp(-y * 0.75) + 0.022 * sin(a * 3 + k * 2) * up * up + 0.01 * wave(a * 4, k) * up;
+  const r = (cone + pleat + 0.045 * sin(min1(fold * 1.4) * PI * 0.5) + (v > 0 ? 0.02 : 0) * smooth(0.8, 1, t)) * mix(1.22, 1, open);
   return [r * sin(a) * 1.02, y * mix(0.5, 1, open) - 0.02, -r * cos(a) * 0.78];
 }
 function skirt(u, v, open) {
@@ -94,35 +94,36 @@ const min1 = (x) => (x > 1 ? 1 : x), max0 = (x) => (x < 0 ? 0 : x);
 
 export const skins = {
   petal: /* glsl */ `
+float across(vec2 uv){ return uv.y * mix(1., sqrt(1. - pow(max(uv.x - .2, 0.) / .8, 4.)), .85); } // veins stay parallel instead of meeting at the tip
 float relief(vec2 uv, float seed){
-  float s = noise(vec2(uv.y * 15. + seed * 40., uv.x * 1.6)) + .35 * noise(vec2(uv.y * 38. + seed * 90., uv.x * 2.));
-  return .0032 * s * smoothstep(0., .25, uv.x);
+  float x = across(uv), s = noise(vec2(x * 13. + seed * 40., uv.x * 1.6)) + .3 * noise(vec2(x * 34. + seed * 90., uv.x * 2.));
+  return .0026 * s * smoothstep(0., .25, uv.x);
 }
 void skin(inout Surf s){
-  float u = s.uv.x, v = s.uv.y, n = s.seed * 40.;
-  float streak = noise(vec2(v * 16. + n, u * 1.6)) * .6 + noise(vec2(v * 42. + n, u * 2.4)) * .4;
+  float u = s.uv.x, v = s.uv.y, x = across(s.uv), n = s.seed * 40.;
+  float streak = noise(vec2(x * 15. + n, u * 1.6)) * .55 + noise(vec2(x * 40. + n, u * 2.4)) * .45;
   // cream comes in from the rim and the tip, in feathers along the veins
-  float rim = smoothstep(.42, 1.02, abs(v) + .3 * (streak - .5) + .1 * u) * smoothstep(.12, .5, u);
-  float tip = smoothstep(.62, 1.02, u + .26 * (streak - .5) - .06 * cos(v * 3.));
+  float rim = smoothstep(.34, .98, abs(v) + .5 * (streak - .5) + .12 * u) * smoothstep(.1, .45, u);
+  float tip = smoothstep(.42, .95, u + .42 * (streak - .5) - .08 * cos(v * 3.));
   float cream = clamp(rim + tip, 0., 1.);
-  vec3 rose = mix(${rgb('#d8324f')}, ${rgb('#ee6a80')}, .55 * streak + .3 * s.tint);
-  rose = mix(rose, ${rgb('#c22446')}, smoothstep(.55, .1, u) * .6);
-  vec3 c = mix(rose, ${rgb('#f7cfc4')}, cream * .82);
+  vec3 rose = mix(${rgb('#cf3b56')}, ${rgb('#e27488')}, .55 * streak + .3 * s.tint);
+  rose = mix(rose, ${rgb('#c02a4a')}, smoothstep(.6, .1, u) * .55);
+  vec3 c = mix(rose, ${rgb('#f0cfc3')}, cream * .85);
   c = mix(c, ${rgb('#e9d9a0')}, smoothstep(.1, .0, u) * .6);
-  if (s.side < 0.) c = mix(c, ${rgb('#b02848')}, .45);          // deeper inside the cup
+  if (s.side < 0.) c = mix(c, ${rgb('#9c2c48')}, .4);          // deeper inside the cup
   s.col = c * (.9 + .16 * streak);
-  s.trans = mix(c, ${rgb('#ff5a50')}, .5) * .55;
-  s.rough = .5; s.spec = .75; s.sheen = .8; s.wrap = .28; s.rim = .7;
+  s.trans = mix(c, ${rgb('#f0566a')}, .5) * .6;
+  s.rough = .5; s.spec = .75; s.sheen = .8; s.wrap = .5; s.rim = .7;
 }`,
   pistil: `void skin(inout Surf s){ s.col = ${rgb('#b9b25a')}; s.trans = s.col * .3; }`,
-  leaf: leaf('#2f5a26', '#6d9a48', '#a9c47a'),
+  leaf: leaf('#3a6a2c', '#7aa850', '#b4cf84'),
   ribbon: satin('#e8798c', '#a83a54'),
   breath: breathSkin(),
   kraft: /* glsl */ `
 float relief(vec2 uv, float seed){ vec2 p = uv * vec2(9., 14.) + seed * 9.; return .006 * abs(noise(p) - .5) + .004 * abs(noise(p * 2.3 + 4.) - .5) + .0012 * noise(uv * vec2(160., 60.)); }
 void skin(inout Surf s){
   float fibre = noise(s.uv * vec2(220., 70.)) * .5 + noise(s.uv * vec2(40., 260.)) * .5;
-  s.col = mix(${rgb('#8d7253')}, ${rgb('#bfa27e')}, .3 + .7 * fibre);
+  s.col = mix(${rgb('#927a60')}, ${rgb('#c4ab8b')}, .3 + .7 * fibre);
   s.col = mix(s.col, ${rgb('#e6c99c')}, .5 * smoothstep(.985, 1., s.uv.x));
   s.trans = ${rgb('#c98a4a')} * .25; s.rough = .8; s.spec = .25; s.wrap = .15; s.rim = .5;
 }`,
@@ -145,8 +146,8 @@ export const meta = {
   caption: 'kraft kâğıda sarılmış pembe laleler — tamamen kodla çizildi',
   pitch: 0.16,
   look: {
-    key: [-0.62, 0.72, 0.55], keyColor: '#ffe2bd', keyPower: 1.75, fill: [0.8, 0.0, 0.6], fillColor: '#8a6a78', fillPower: 0.35,
-    rim: [0.7, 0.4, -0.6], rimColor: '#ffd2a8', rimPower: 0.8, sky: '#8c7c78', ground: '#3a2418', skyPower: 1.0, exposure: 0.92, bloom: 0.035, glowFrom: 0.9,
+    key: [-0.62, 0.72, 0.55], keyColor: '#ffe8cf', keyPower: 1.6, fill: [0.8, 0.0, 0.6], fillColor: '#8a6a78', fillPower: 0.5,
+    rim: [0.7, 0.4, -0.6], rimColor: '#ffd2a8', rimPower: 0.8, sky: '#8c7c78', ground: '#3a2418', saturation: 0.98, skyPower: 1.25, exposure: 0.92, soft: 0.02, ao: 1.1, bloom: 0.035, glowFrom: 0.9,
   },
   motes: { count: 26, color: '#e8b070', size: [1.5, 5], rise: 0.012 },
   glints: 2.2,

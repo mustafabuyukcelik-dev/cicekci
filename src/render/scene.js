@@ -105,7 +105,7 @@ export class Builder {
 
   // a stem from the cut end, through the tie, to a head that faces `dir`.
   // Returns the bone that carries the head: it rides the growing tip and sways.
-  stem({ from, tie, to, dir = [0, 1, 0], r = 0.02, r1 = r * 0.8, grow = [0, 1], hold = 0.35, sway = 1, size = 1, spin = 0, bud = [grow[1] - 0.35, grow[1] + 0.1], color = '#4f7a2c', tip = color, tieAt = 0.3, budSize = 0.35 }) {
+  stem({ from, tie, to, dir = [0, 1, 0], r = 0.02, r1 = r * 0.8, grow = [0, 1], hold = 0.35, sway = 1, size = 1, spin = 0, bud = [grow[0] + 0.15, grow[1] + 0.1], color = '#4f7a2c', tip = color, tieAt = 0.3, budSize = 0.35 }) {
     dir = norm(dir);
     const L = len(sub(to, tie || from));
     const p3 = to, p2 = mad(to, dir, -hold * L), p0 = from;
