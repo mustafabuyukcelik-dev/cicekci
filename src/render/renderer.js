@@ -54,7 +54,7 @@ export class Renderer {
     gl.bindVertexArray(null);
     this.post = {};
     for (const [k, vs, fs] of [['copy', G.VS_FULL, G.FS_COPY], ['down', G.VS_FULL, G.FS_DOWN], ['up', G.VS_FULL, G.FS_UP], ['grade', G.VS_FULL, G.FS_GRADE],
-      ['cell', G.VS_FULL, G.FS_CELL], ['mark', G.VS_FULL, G.FS_MARK], ['sprite', G.VS_SPRITE, G.FS_SPRITE]]) this.post[k] = this.program(vs, fs);
+      ['cell', G.VS_FULL, G.FS_CELL], ['mark', G.VS_FULL, G.FS_MARK], ['sprite', G.VS_SPRITE, G.FS_SPRITE], ['point', G.VS_POINT, G.FS_SPRITE]]) this.post[k] = this.program(vs, fs);
   }
 
   buffer(data, target = this.gl.ARRAY_BUFFER) {
@@ -167,7 +167,7 @@ export class Renderer {
     const ms = Math.min(this.q.msaa, this.maxSamples);
     this.target('scene', w, h, this.hdr, { samples: ms, depth: true });
     if (ms) this.target('flat', w, h, this.hdr);
-    this.target('back', Math.ceil(w / 4), Math.ceil(h / 4), this.hdr);
+    this.target('back', Math.ceil(w / 3), Math.ceil(h / 3), this.hdr);
     this.mirrorSize = [w >> 1, h >> 1];
     if (this.targets.mirror) this.target('mirror', ...this.mirrorSize, this.hdr, { depth: true });
     this.levels = [];
@@ -386,12 +386,12 @@ export class Renderer {
 
   full3() { const gl = this.gl; gl.bindVertexArray(this.empty); gl.drawArrays(gl.TRIANGLES, 0, 3); }
 
-  drawSprites(list, additive) {
+  drawSprites(list, prog = 'sprite', extra = {}) {
     if (!list.length) return;
-    const gl = this.gl, P = this.use(this.post.sprite), s = this.targets.scene;
+    const gl = this.gl, P = this.use(this.post[prog]), s = this.targets.scene;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.sprites); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(list), gl.STREAM_DRAW);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
-    this.set(P, { uRes: [s.w, s.h] });
+    this.set(P, { uRes: [s.w, s.h], ...extra });
     gl.bindVertexArray(this.spriteVAO); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, list.length / 8);
     gl.disable(gl.BLEND);
   }
@@ -489,11 +489,17 @@ export class Renderer {
     this.to(null);
     if (f.raw) {
       P = this.use(this.post.copy); this.set(P, { uA: 3 }); this.full3();
-      return;
+      this.points(f, flat); return;
     }
     P = this.use(this.post.mark); this.bind(5, this.targets.cells.tex[0]); this.bind(6, this.targets.cells.tex[1]);
     this.set(P, { uA: 3, uCells: 5, uEdges: 6, uGrid: [this.cols, this.rows], uCell: this.cell, uTime: time, uScan: look.scan ?? 0, uStrength: (look.cells ?? 1) * (this.cell < 5 ? 0.72 : 1) });
     this.full3();
+    this.points(f, flat);
+  }
+  points(f, flat) {
+    if (!f.points?.length) return;
+    this.bind(3, flat.tex[0]);
+    this.drawSprites(f.points, 'point', { uA: 3, uGain: f.mix, uRes: [this.canvas.width, this.canvas.height] });
   }
 
   // remember the picture on screen; the next flower dissolves out of it cell by cell

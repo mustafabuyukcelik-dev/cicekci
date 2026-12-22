@@ -127,30 +127,37 @@ export class Show {
   draw({ yaw, T = this.T } = {}) {
     const { r, U } = this, mod = U.mod, meta = mod.meta, look = meta.look, time = this.time;
     const drift = yaw ?? (this.still ? 0.12 : DRIFT * Math.sin(time * 0.24 + 0.5)), pitch = meta.pitch ?? 0.1;
-    if (!U.view) U.view = r.frame(U, this.rect, DRIFT, pitch);
+    const [l, t0, rr, b0] = this.rect, room = meta.room ?? 0.012;
+    if (!U.view) U.view = r.frame(U, [l + 0.004, t0 + room, rr - 0.004, b0 - 0.008], DRIFT, pitch);
     const v = U.view;
     // start a touch closer and settle back
     const cam = r.camera(v, drift, pitch + (this.still ? 0 : 0.02 * Math.sin(time * 0.17)), mix(0.93, 1, smooth(0, 2, T)));
     // where petals may fall, in world units: the flower's own rectangle
     const [x0, y0, x1, y1] = this.rect, world = { h: v.half * 2, w: (v.half * 2 * (x1 - x0) * this.css[0]) / ((y1 - y0) * this.css[1]), y: v.cy, wide: this.panel < 1 };
     U.scene.pose(T, time, { frame: world, still: this.still, wind: meta.wind ?? 1 });
-    r.draw({ U, T, time, cam, frame: v, look, panel: this.panel ?? 2, drift, raw: this.raw, mix: this.mix, motes: this.motes(meta.motes, drift, T), glints: this.glints(meta.glints ?? 2, cam, T, U) });
+    r.draw({ U, T, time, cam, frame: v, look, panel: this.panel ?? 2, drift, raw: this.raw, mix: this.mix, ...this.motes(meta, drift, T), glints: this.glints(meta.glints ?? 2, cam, T, U) });
   }
 
-  // dust or stars behind the flower: a few big soft ones, many tiny ones
-  motes(m, drift, T) {
-    if (!m) return [];
-    const out = [], S = this.r.targets.scene, k = S.w / this.css[0], c = linear(m.color), t = this.time;
+  // dust and stars behind the flower: a few big soft discs in the scene, and fine points drawn between the cells
+  motes({ motes: m, stars = 0 }, drift, T) {
+    if (!m) return { motes: [], points: [] };
+    const out = [], points = [], S = this.r.targets.scene, k = S.w / this.css[0], px = this.canvas.width / this.css[0], c = linear(m.color), t = this.time;
+    const free = (x) => 1 - 0.9 * smooth((this.panel ?? 2) - 0.12, (this.panel ?? 2) + 0.05, x);
+    for (let i = 0; i < stars * (this.lite ? 0.55 : 1); i++) { // stars stand still and twinkle; one in nine has rays
+      const h = (j) => hash(i + 301, j + 5), x = (((h(1) - drift * 0.05) % 1) + 1) % 1, y = h(2), ray = i % 9 === 0;
+      const tw = 0.6 + 0.4 * Math.sin(t * (0.7 + 2.2 * h(3)) + i * 5), a = (ray ? 0.55 + 0.45 * tw : 0.12 + 0.7 * h(4) ** 3) * tw * free(x) * smooth(0, 0.25, T), w = 0.8 + 0.4 * h(5);
+      points.push(x * 2 - 1, y * 2 - 1, (ray ? 3.5 + 4 * h(6) : 0.8 + 0.7 * h(6)) * px, 1, a, a * 0.96, a * (1.8 - w), ray ? 1 : 0.3);
+    }
     for (let i = 0; i < m.count * (this.lite ? 0.6 : 1); i++) {
       const h = (j) => hash(i + 1, j + 3), depth = h(1) ** 3, big = h(2) ** 5;
       const x = (((h(3) - drift * 0.12 * (0.3 + depth) + (m.rise || 0) * 0.5 * Math.sin(t * 0.3 + i)) % 1) + 1) % 1;
       const y = (((h(4) + t * (m.rise || 0) * (0.3 + depth)) % 1) + 1) % 1;
-      const size = mix(m.size[0], m.size[1], big) * k, tw = 0.65 + 0.35 * Math.sin(t * (0.6 + 2 * h(5)) + i * 7);
-      const a = mix(1, 0.16, big) * mix(0.15, 1, h(6) ** 2) * tw * (m.power ?? 0.6) * (1 - 0.9 * smooth((this.panel ?? 2) - 0.12, (this.panel ?? 2) + 0.05, x)) * smooth(0, 0.3, T);
+      const fine = big < 0.2, size = fine ? (0.8 + 0.6 * h(8)) * px : mix(m.size[0], m.size[1], big) * k, tw = 0.65 + 0.35 * Math.sin(t * (0.6 + 2 * h(5)) + i * 7);
+      const a = mix(1, 0.16, big) * mix(0.15, 1, h(6) ** 2) * tw * (m.power ?? 0.6) * free(x) * smooth(0, 0.3, T);
       const w = 0.85 + 0.3 * h(7);
-      out.push(x * 2 - 1, y * 2 - 1, size, -1, c[0] * a * w, c[1] * a, c[2] * a * (2 - w), big > 0.2 ? 0.55 : 0);
+      (fine ? points : out).push(x * 2 - 1, y * 2 - 1, size, -1, c[0] * a * w, c[1] * a, c[2] * a * (2 - w), fine ? 0.3 : 0);
     }
-    return out;
+    return { motes: out, points };
   }
   // four-pointed glints that flare up on petal tips
   glints(rate, cam, T, U) {

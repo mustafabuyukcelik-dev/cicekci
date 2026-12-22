@@ -206,6 +206,13 @@ in vec2 q; in vec4 c; out vec4 o; void main(){ float r = length(q), v;
   else v = smoothstep(1., c.a, r) * (c.a > 0. ? 1. : exp(-r * r * 2.));
   o = vec4(c.rgb * v, 0.); }`;
 
+// fine points of light that lie between the cells: drawn last, at full resolution, only where nothing stands in front
+export const VS_POINT = HEAD + `
+layout(location=1) in vec4 i0; layout(location=2) in vec4 i1; uniform vec2 uRes; uniform float uGain; uniform sampler2D uA; out vec2 q; out vec4 c;
+void main(){ q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; c = i1;
+  vec2 e = vec2(i0.z) / uRes, m = i0.xy * .5 + .5; float free = step(.9, min(textureLod(uA, m, 0.).a, min(textureLod(uA, m + e * .5, 0.).a, textureLod(uA, m - e * .5, 0.).a)));
+  c.rgb *= uGain * free; gl_Position = vec4(i0.xy + q * i0.z / uRes * 2., 0., 1.); }`;
+
 export const FS_DOWN = HEAD + `
 in vec2 vUV; out vec4 o; uniform sampler2D uA; uniform vec2 uPx; uniform float uFirst;
 vec3 s(vec2 d){ vec3 c = texture(uA, vUV + d * uPx).rgb; if (uFirst > 0.) { float l = max(c.r, max(c.g, c.b)); c *= smoothstep(uFirst, uFirst * 2.2, l) / (1. + l * .15); } return min(c, 12.); }
@@ -224,6 +231,7 @@ void main(){
   // filmic curve, half per channel and half on brightness: whites roll off, reds stay red
   float l = max(dot(c, vec3(.25, .6, .15)), 1e-5); vec3 a = film(c), b = c * (film(vec3(l)).x / l);
   c = mix(a, min(b, vec3(1.)), .35);
+  c *= 1. - .9 * smoothstep(uPanel - .1, uPanel - .015, vUV.x); // nothing bright runs under the code
   float g = dot(c, vec3(.25, .6, .15)); c = max(mix(vec3(g), c, uSat), 0.);
   c = mix(c * 12.92, 1.055 * pow(max(c, vec3(.0031)), vec3(1. / 2.4)) - .055, step(.0031, c));
   o = vec4(c + (h21(gl_FragCoord.xy + fract(uTime) * 91.) - .5) / 128., 1.);
