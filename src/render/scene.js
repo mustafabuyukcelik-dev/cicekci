@@ -217,7 +217,7 @@ export class Builder {
     this.pose(2.6, 0, { still: true });
     const B = this.boneData, bone = (i, p) => add(mul(qRot([B[i * 8], B[i * 8 + 1], B[i * 8 + 2], B[i * 8 + 3]], p), B[i * 8 + 7]), [B[i * 8 + 4], B[i * 8 + 5], B[i * 8 + 6]]);
     for (const m of this.meshes) {
-      if (m.fall || m.water || m.list.length > 500) continue; // swarms of tiny parts sit inside the flower
+      if (m.fall || m.water || m.list.length > 1200 || (m.list.length > 500 && !m.shadow)) continue; // swarms of tiny parts sit inside the flower
       const f = new Float32Array(m.data.buffer), n = m.nu * m.nv, su = Math.max(1, (m.nu / 5) | 0), sv = Math.max(1, (m.nv / 4) | 0);
       for (const I of m.list) {
         const k = I[11], base = (k * m.keys + Math.round(I[10] * (m.keys - 1))) * n;

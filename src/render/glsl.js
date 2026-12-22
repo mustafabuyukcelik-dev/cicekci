@@ -128,7 +128,7 @@ float shadowAt(vec3 P){
 #ifdef SOFT
   float zb = 0., nb = 0.;
   for (int i = 0; i < 8; i++) { float z = textureLod(uShadowZ, s.xy + R * DISC[i] * uShadowP.w, 0.).r; if (z < s.z - .002) { zb += z; nb++; } }
-  if (nb < .5) return 1.;
+  if (nb < .5) return textureLod(uShadow, s, 0.); // the few samples may have missed a thin blocker
   rad = clamp((s.z - zb / nb) * uShadowP.w * 5., uShadowP.w * .22, uShadowP.w);
 #endif
   float v = 0.;
