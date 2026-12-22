@@ -5,8 +5,8 @@ import { meshes, spider } from './lycoris.js';
 // ── grow: one tall stalk; the field behind it gets smaller and darker ──
 export function build(b) {
   const near = meshes(b), back = meshes(b, true);
-  const hero = b.stem({ from: [0.1, -1.72, 0], to: [-0.02, 0.32, 0], dir: norm([-0.03, 1, 0.42]), size: 1.24, r: 0.04, r1: 0.032, hold: 0.34, grow: [0, 0.85], sway: 0.7, color: '#6a8a34', tip: '#96a850', budSize: 0.4 });
-  spider(b, near, hero, { count: 8, spin: 0.2, color: '#c8323a', tip: '#ffb0a0' });
+  const hero = b.stem({ from: [0.1, -1.72, 0], to: [-0.02, 0.32, 0], dir: norm([-0.03, 1, 0.42]), size: 1.34, r: 0.04, r1: 0.032, hold: 0.34, grow: [0, 0.85], sway: 0.7, color: '#6a8a34', tip: '#96a850', budSize: 0.4 });
+  spider(b, near, hero, { count: 8, spin: 0.2, stalk: '#7a9040', color: '#8a2028', tip: '#f08878' });
   // the field: rows that shrink with distance (they are blurred and dimmed as one layer)
   for (let row = 0, i = 0; row < 3; row++) for (let k = 0; k < 6 + row * 2; k++, i++) {
     const z = -0.7 - row * 1.5, wide = 1.5 + row * 0.9, n = 5 + row * 2, x = mix(-wide, wide, (k + 0.3 * (row % 2) + 0.24 * hash(i, 1)) / n);
@@ -23,7 +23,7 @@ float relief(vec2 uv, float seed){ return .0022 * noise(vec2(uv.y * 7. + seed * 
 void skin(inout Surf s){
   float u = s.uv.x, v = abs(s.uv.y), vein = noise(vec2(s.uv.y * 8. + s.seed * 30., u * 4.)), ao = clamp(s.side > 0. ? vAO.x : vAO.y, 0., 1.);
   float inside = step(0., -s.side), edge = smoothstep(.76, .94, v);
-  s.col = mix(${rgb('#a01418')}, ${rgb('#f0463c')}, inside * (.35 + .65 * vein)) * (.8 + .3 * s.tint);
+  s.col = mix(${rgb('#6e0c10')}, ${rgb('#e23a30')}, inside * (.3 + .7 * vein)) * (.7 + .3 * s.tint);
   s.col = mix(s.col, ${rgb('#ffb09a')}, edge * .55 * ao);
   s.glow = ${rgb('#ff5040')} * edge * .28 * ao * ao; s.trans = ${rgb('#e02020')} * .35; s.rough = .4; s.spec = 1.; s.wrap = .22; s.rim = 1.2;
 }`,
@@ -44,11 +44,11 @@ export const meta = {
   title: 'Kırmızı Örümcek Zambağı',
   caption: 'tek uzun sap ve bir tarla likoris — eski bir afiş gibi',
   pitch: 0.12,
-  room: 0.05,
+  room: 0.09,
   look: {
-    key: [-0.55, 0.8, 0.45], keyColor: '#fff0e8', keyPower: 2.2, fill: [0.8, 0, 0.6], fillColor: '#c04040', fillPower: 0.25,
-    rim: [0.6, 0.4, -0.7], rimColor: '#ff9080', rimPower: 0.8, sky: '#a06a68', ground: '#30100c', skyPower: 0.5,
-    exposure: 1.05, ao: 2.2, soft: 0.01, bloom: 0.04, glowFrom: 0.9, thin: 0.62, blur: 0.003, fog: 0.42, print: 1,
+    key: [-0.55, 0.8, 0.45], keyColor: '#fff0e8', keyPower: 2.2, fill: [0.8, 0, 0.6], fillColor: '#c04040', fillPower: 0.15,
+    rim: [0.6, 0.4, -0.7], rimColor: '#ff9080', rimPower: 0.8, sky: '#a06a68', ground: '#30100c', skyPower: 0.32,
+    exposure: 0.92, ao: 2.8, soft: 0.01, bloom: 0.04, glowFrom: 0.9, thin: 0.4, blur: 0.003, fog: 0.15, print: 1,
   },
   glints: 0,
 };

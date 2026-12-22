@@ -128,14 +128,17 @@ export class Show {
     const { r, U } = this, mod = U.mod, meta = mod.meta, look = meta.look, time = this.time;
     const drift = yaw ?? (this.still ? 0.12 : DRIFT * Math.sin(time * 0.24 + 0.5)), pitch = meta.pitch ?? 0.1;
     const [l, t0, rr, b0] = this.rect, room = meta.room ?? 0.012;
-    if (!U.view) U.view = r.frame(U, [l + 0.004, t0 + room, rr - 0.004, b0 - 0.008], DRIFT, pitch);
+    if (!U.view) U.view = r.frame(U, [l + (look.print ? 0.075 : 0.004), t0 + room, rr - (look.print ? 0.06 : 0.004), b0 - 0.008], DRIFT, pitch);
     const v = U.view;
     // start a touch closer and settle back
     const cam = r.camera(v, drift, pitch + (this.still ? 0 : 0.02 * Math.sin(time * 0.17)), mix(0.93, 1, smooth(0, 2, T)));
     // where petals may fall, in world units: the flower's own rectangle
     const [x0, y0, x1, y1] = this.rect, world = { h: v.half * 2, w: (v.half * 2 * (x1 - x0) * this.css[0]) / ((y1 - y0) * this.css[1]), y: v.cy, wide: this.panel < 1 };
     U.scene.pose(T, time, { frame: world, still: this.still, wind: meta.wind ?? 1 });
-    r.draw({ U, T, time, cam, frame: v, look, panel: this.panel ?? 2, drift, raw: this.raw, mix: this.mix, ...this.motes(meta, drift, T), glints: this.glints(meta.glints ?? 2, cam, T, U) });
+    // a printed scene keeps a margin of paper around its panel
+    const right = Math.min(this.panel ?? 1, 1), mx = this.panel < 1 ? 0.009 : 0.04, top = this.panel < 1 ? 0.092 : this.rect[1] - 0.012, foot = this.panel < 1 ? 1 - this.rect[3] : 0.03;
+    const paper = [right / 2, (1 - top + foot) / 2, right / 2 - mx, (1 - top - foot) / 2];
+    r.draw({ U, paper, T, time, cam, frame: v, look, panel: this.panel ?? 2, drift, raw: this.raw, mix: this.mix, ...this.motes(meta, drift, T), glints: this.glints(meta.glints ?? 2, cam, T, U) });
   }
 
   // dust and stars behind the flower: a few big soft discs in the scene, and fine points drawn between the cells

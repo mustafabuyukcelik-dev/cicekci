@@ -42,11 +42,14 @@ export class Renderer {
     }
     gl.samplerParameteri(this.sampCmp, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
     gl.samplerParameteri(this.sampCmp, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
-    // shared stem mesh: one cap ring + 18 rings, 9 vertices around
-    const uv = [], ix = [];
-    for (let i = 0; i < 19; i++) for (let j = 0; j < 9; j++) uv.push(i / 18, (j / 8) * 2 - 1);
-    for (let i = 0; i < 18; i++) for (let j = 0; j < 8; j++) { const a = i * 9 + j, b = a + 9; ix.push(a, b, a + 1, a + 1, b, b + 1); }
-    this.stemUV = this.buffer(new Float32Array(uv)); this.stemIX = this.buffer(new Uint16Array(ix), gl.ELEMENT_ARRAY_BUFFER); this.stemN = ix.length;
+    // shared stem meshes: a cap ring and `rings` more; a coarse one serves the blurred distance
+    const tube = (rings, n) => {
+      const uv = [], ix = [];
+      for (let i = 0; i <= rings; i++) for (let j = 0; j < n; j++) uv.push(i ? 1 / 18 + ((17 / 18) * (i - 1)) / (rings - 1) : 0, (j / (n - 1)) * 2 - 1);
+      for (let i = 0; i < rings; i++) for (let j = 0; j < n - 1; j++) { const a = i * n + j, b = a + n; ix.push(a, b, a + 1, a + 1, b, b + 1); }
+      return [this.buffer(new Float32Array(uv)), this.buffer(new Uint16Array(ix), gl.ELEMENT_ARRAY_BUFFER), ix.length];
+    };
+    [this.stemUV, this.stemIX, this.stemN] = tube(18, 9); this.farTube = tube(8, 4);
     this.sprites = gl.createBuffer();
     this.spriteVAO = gl.createVertexArray();
     gl.bindVertexArray(this.spriteVAO); gl.bindBuffer(gl.ARRAY_BUFFER, this.sprites);
@@ -209,7 +212,7 @@ export class Renderer {
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ixBuf);
       inst(vao, ib, n);
       const verts = m.stem ? 19 * 9 : m.nu * m.nv;
-      const g = { m, vao, ib, n: m.stem ? this.stemN : m.index.length, count: m.count, verts, aoAt: at, vt: null, mesh: [verts, m.keys || 1, m.texW || 1, 0] };
+      const g = { m, vao, ib, n: m.far && m.stem ? this.farTube[2] : m.stem ? this.stemN : m.index.length, count: m.count, verts, aoAt: at, vt: null, mesh: [verts, m.keys || 1, m.texW || 1, 0] };
       if (m.ao !== false) at += verts * m.count;
       g.depth = this.program(G.VS_DEPTH(defs(m)), G.FS_DEPTH);
       g.bakeP = this.program(G.VS_BAKE(defs(m)), G.FS_BAKE);
@@ -234,7 +237,7 @@ export class Renderer {
     }
     const calm = function* (r, P) { while (r.bakeStep < 16 && !r.ready(P)) yield 'wait'; yield 'wait'; };
     if (scene.stems.length) yield* calm(this, make({ stem: true, count: scene.stems.length, skin: 'stem' }, this.stemUV, this.stemIX, scene.stemData, STEM).main());
-    if (scene.farStems.length) make({ stem: true, far: true, shadow: false, ao: false, count: scene.farStems.length, skin: 'stem' }, this.stemUV, this.stemIX, scene.farData, STEM);
+    if (scene.farStems.length) make({ stem: true, far: true, shadow: false, ao: false, count: scene.farStems.length, skin: 'stem' }, this.farTube[0], this.farTube[1], scene.farData, STEM);
     yield* calm(this, (U.back = this.program(G.VS_FULL, G.FS_BACK(mod.backdrop))));
     // bounds in full bloom
     let lo = [99, 99, 99], hi = [-99, -99, -99];

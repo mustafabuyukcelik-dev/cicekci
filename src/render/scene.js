@@ -153,7 +153,7 @@ export class Builder {
       s.set([...t.p.flat(), t.r, t.r1, t.grow[0], t.grow[1], ...linear(t.color), t.b0, ...linear(t.tip), t.b1], i * STEM);
     }); return s; });
     this.boneData = new Float32Array(this.bones.length * 8);
-    this.tris = this.meshes.reduce((n, m) => n + (m.index.length / 3) * m.count, 0) + (this.stems.length + this.farStems.length) * 8 * 18 * 2;
+    this.tris = this.meshes.reduce((n, m) => n + (m.index.length / 3) * m.count, 0) + this.stems.length * 288 + this.farStems.length * 48;
     return this;
   }
 

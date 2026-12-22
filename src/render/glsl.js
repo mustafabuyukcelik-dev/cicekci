@@ -261,18 +261,18 @@ export const FS_MARK = HEAD + COMMON + /* glsl */ `
 in vec2 vUV; out vec4 o; uniform sampler2D uA, uCells, uEdges; uniform vec2 uGrid; uniform float uCell, uTime, uStrength, uScan, uPrint; uniform vec4 uPaper;
 // a poster: one ink on crimson paper. The light of the scene becomes the size of the dots
 vec3 poster(vec2 at, vec2 full){
-  float pitch = max(uCell * 1.15, 3.2); mat2 T = mat2(.7071, .7071, -.7071, .7071); vec2 g = T * at / pitch, ink = vec2(0.); float dotty = 0.;
+  float pitch = max(uCell * .92, 3.); mat2 T = mat2(.7071, .7071, -.7071, .7071); vec2 g = T * at / pitch, ink = vec2(0.); float dotty = 0.;
   for (int y = 0; y <= 1; y++) for (int x = 0; x <= 1; x++) { vec2 c = floor(g - .5) + .5 + vec2(x, y);
-    vec3 s = textureLod(uA, (c * T) * pitch / full, 0.).rgb; float l = clamp(dot(s, vec3(.62, .3, .08)) * 1.28, 0., 1.);
-    float r = .74 * sqrt(smoothstep(.03, .92, l)), d = length(g - c); dotty = max(dotty, smoothstep(r + .5 / pitch, r - .5 / pitch, d) * step(.05, r)); }
+    vec3 s = textureLod(uA, (c * T) * pitch / full, 0.).rgb; float l = clamp(dot(s, vec3(.66, .5, .1)), 0., 1.);
+    float r = .74 * pow(smoothstep(.06, .8, l), .8), d = length(g - c); dotty = max(dotty, smoothstep(r + .5 / pitch, r - .5 / pitch, d) * step(.05, r)); }
   vec2 p = at / uCell; float grain = noise(p * 1.7) * .6 + h21(floor(at)) * .4, worn = fbm(p * .035), k = 0.;
-  for (int i = 0; i < 9; i++) { float f = float(i); vec2 o = vec2(h11(f), h11(f + 20.)) * full, d = vec2(cos(h11(f + 40.) * 1.2 + .9), sin(h11(f + 40.) * 1.2 + .9)), q = at - o; // hairline scratches
+  for (int i = 0; i < 14; i++) { float f = float(i); vec2 o = vec2(h11(f), h11(f + 20.)) * full, d = vec2(cos(h11(f + 40.) * 1.2 + .9), sin(h11(f + 40.) * 1.2 + .9)), q = at - o; // hairline scratches
     float t = dot(q, d) / full.y, w = abs(dot(q, vec2(-d.y, d.x)) + 3. * uCell * (noise(vec2(t * 9., f)) - .5)); k = max(k, smoothstep(.55 * uCell * .5, .0, w) * smoothstep(.16 + .2 * h11(f + 60.), .0, abs(t)) * step(.45, noise(vec2(t * 90., f * 7.)))); }
-  vec3 red = ${rgb('#c4122c')}, paper = red * (.62 + .3 * grain) * (.82 + .3 * worn), black = ${rgb('#0c090a')} * (.7 + .9 * grain);
+  vec3 red = ${rgb('#c4122c')}, paper = red * (.42 + .55 * grain) * (.72 + .5 * worn), black = ${rgb('#0c090a')} * (.5 + 1.3 * grain) * (.7 + .6 * worn);
   paper = pow(paper, vec3(.4545)); black = pow(black, vec3(.4545)); red = pow(red * (.86 + .26 * grain), vec3(.4545));
   vec3 c = mix(black, red * 1.04, dotty * (1. - .5 * smoothstep(.62, .8, worn) * step(.5, grain)));
   c = mix(c, vec3(.55, .47, .46), k * .5);
-  vec2 b = abs(at / full - uPaper.xy) - uPaper.zw; b *= full / uCell; float edge = max(b.x, b.y) + 1.4 * (noise(p * .5) - .5) + .8 * (grain - .5);
+  vec2 b = abs(at / full - uPaper.xy) - uPaper.zw; b *= full / uCell; float edge = max(b.x, b.y) + .7 * (noise(p * .5) - .5) + .8 * (grain - .5);
   return mix(c, mix(paper, vec3(.86, .5, .5), k * .55), smoothstep(-.4, .4, edge)); }
 void main(){
   if (uPrint > 0. && texelFetch(uEdges, ivec2(gl_FragCoord.xy / uCell), 0).z > .5) { vec2 full = uGrid * uCell; float u = gl_FragCoord.x / full.x;

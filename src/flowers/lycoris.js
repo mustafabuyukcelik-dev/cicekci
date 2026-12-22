@@ -13,12 +13,12 @@ export const meshes = (b, far = false) => ({
 });
 
 // one head: `count` florets in a ring, six ribbons each, and long arching stamens
-export function spider(b, m, bone, { count = 7, start = 1, long = 1, color = '#7a5cff', tip = '#e8deff', spin = 0, r = 0.0055 }) {
+export function spider(b, m, bone, { count = 7, start = 1, long = 1, color = '#7a5cff', tip = '#e8deff', stalk = '#4a3a9a', spin = 0, r = 0.0055 }) {
   const { far } = m, R = b.rnd;
   for (let i = 0; i < count; i++) {
     const a = ((i + R.sym(0.13)) / count) * PI * 2 + spin, e = R.range(0.02, 0.36);
     const out = norm([cos(a) * cos(e), sin(e), sin(a) * cos(e)]), foot = mul(out, 0.1), t0 = start + 0.05 * i;
-    b.thread({ bone, p: [[0, -0.02, 0], mul(out, 0.03), mul(out, 0.06), foot], r: 0.016, r1: 0.014, grow: [t0 - 0.2, t0], color: '#4a3a9a', tip: color, far });
+    if (!far) b.thread({ bone, p: [[0, -0.02, 0], mul(out, 0.03), mul(out, 0.06), foot], r: 0.016, r1: 0.014, grow: [t0 - 0.2, t0], color: stalk, tip: color });
     b.put(m.ovary, { bone, pos: mad(foot, out, -0.02), rot: qUp(out), scale: 0.05, from: 0.9, to: 1, appear: [t0 - 0.1, t0 + 0.1] });
     for (let k = 0; k < 6; k++)
       b.put(m.ribbon, { bone, pos: foot, rot: qMul(qUp(out, R.sym(0.3)), qAxis([0, 1, 0], (k / 6) * PI * 2 + R.sym(0.16))), kind: (k * 2 + i) % 5, scale: R.range(0.9, 1.1),
