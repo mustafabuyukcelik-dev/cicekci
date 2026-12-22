@@ -247,7 +247,7 @@ void main(){
   vec2 b = smoothstep(half_ + soft * .5, half_ - soft * .5, abs(q)); float mark = b.x * b.y;
   float cover = 4. * half_.x * half_.y, lo = mix(1., .64, uStrength * (1. - edge * .45)), hi = (1. - lo * (1. - cover)) / cover;
   hi = min(hi, 1.75); c *= mix(vec3(lo), hi / (1. + c * (hi - 1.) * .7), mark); // bright cells never clip
-  c *= 1. - .05 * uStrength * float(id.y & 1);
+  c *= 1.05 - .05 * uStrength * float(id.y & 1);
   c += (h21(gl_FragCoord.xy + fract(uTime * .37) * 317.) - .5) * .022;
   o = vec4(c, 1.);
 }`;

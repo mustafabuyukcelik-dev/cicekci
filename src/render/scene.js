@@ -195,8 +195,8 @@ export class Builder {
         const y = frame.y + span / 2 - ((r(2) * span + time * speed) % span);
         const z = mix(-1.6, 1.3, r(3));
         // keep the middle free: petals drift down beside the bouquet, or behind it
-        let x = (r(4) * 2 - 1) * frame.w * 0.85;
-        if (z > -0.6 && Math.abs(x) < frame.w * 0.3) x += Math.sign(x || 1) * frame.w * 0.3;
+        let x = (r(4) * 2 - 1) * frame.w * 0.43;
+        if (z > -0.6 && Math.abs(x) < frame.w * 0.26) x += Math.sign(x || 1) * frame.w * 0.17;
         pos = [x + 0.12 * Math.sin(time * 0.5 + b.i * 2.1), y, z];
         const a = time * mix(0.35, 0.9, r(5)) + b.i, c = time * mix(0.2, 0.6, r(6)) + b.i * 1.7;
         rot = qMul([Math.sin(a / 2), 0, 0, Math.cos(a / 2)], [0, Math.sin(c / 2) * 0.6, Math.sin(c / 2) * 0.8, Math.cos(c / 2)]);
@@ -212,7 +212,7 @@ export class Builder {
     this.pose(2.6, 0, { still: true });
     const B = this.boneData, bone = (i, p) => add(mul(qRot([B[i * 8], B[i * 8 + 1], B[i * 8 + 2], B[i * 8 + 3]], p), B[i * 8 + 7]), [B[i * 8 + 4], B[i * 8 + 5], B[i * 8 + 6]]);
     for (const m of this.meshes) {
-      if (m.fall) continue;
+      if (m.fall || m.list.length > 500) continue; // swarms of tiny parts sit inside the flower
       const f = new Float32Array(m.data.buffer), n = m.nu * m.nv, su = Math.max(1, (m.nu / 5) | 0), sv = Math.max(1, (m.nv / 4) | 0);
       for (const I of m.list) {
         const k = I[11], base = (k * m.keys + Math.round(I[10] * (m.keys - 1))) * n;

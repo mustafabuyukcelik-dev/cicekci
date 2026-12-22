@@ -219,18 +219,43 @@ export class Renderer {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32UI, m.texW, m.texH, 0, gl.RGBA_INTEGER, gl.UNSIGNED_INT, m.data);
         shared.set(m, g.vt); U.own.push([null, null, g.vt]);
       }
-      yield;
+      // hand the driver one material at a time
+      while (!this.ready(g.main())) yield 'wait';
+      yield 'wait';
     }
     if (scene.stems.length) make({ stem: true, count: scene.stems.length, skin: 'stem' }, this.stemUV, this.stemIX, scene.stemData, STEM);
     U.back = this.program(G.VS_FULL, G.FS_BACK(mod.backdrop));
     // bounds in full bloom
     let lo = [99, 99, 99], hi = [-99, -99, -99];
-    U.points = [...scene.points()];
+    U.points = [];
+    for (const p of scene.points()) if (U.points.push(p) % 500 === 0) yield;
     for (const p of U.points) for (let c = 0; c < 3; c++) { lo[c] = Math.min(lo[c], p[c]); hi[c] = Math.max(hi[c], p[c]); }
     U.center = mul(add(lo, hi), 0.5); U.radius = Math.max(...U.points.map((p) => Math.hypot(...sub(p, U.center)))) * 1.04;
     U.aoSize = [1024, Math.max(1, Math.ceil(at / 1024))];
     yield;
+    // the outermost points are enough to frame the camera
+    U.hull = [];
+    for (let i = 0; i < 90; i++) {
+      const y = 1 - (2 * (i + 0.5)) / 90, r = Math.sqrt(1 - y * y), a = i * 2.39996, d = [r * Math.cos(a), y, r * Math.sin(a)];
+      let best = -99, q = null;
+      for (const p of U.points) { const s = dot(p, d); if (s > best) { best = s; q = p; } }
+      U.hull.push(q);
+      if (i % 15 === 14) yield;
+    }
+    // let the driver finish compiling before the first draw needs the programs
+    const progs = [U.back, ...Object.values(this.post), ...U.groups.flatMap((g) => [g.depth, g.bakeP, g.main()])];
+    while (!progs.every((p) => this.ready(p))) yield 'wait';
+    for (const p of progs) { this.use(p); yield; }
     yield* this.bake(U);
+    // one invisible draw per material, so the driver builds its pipelines now and not in the first visible frame
+    const sh = this.depthTarget('shadow', this.q.shadow);
+    for (const g of U.groups) {
+      this.bones(scene.boneData); this.to(this.targets.scene); gl.viewport(0, 0, 1, 1); gl.enable(gl.DEPTH_TEST);
+      this.bind(2, sh.tex[0]); gl.bindSampler(2, this.sampCmp); this.bind(4, sh.tex[0]); gl.bindSampler(4, this.sampRaw); if (U.ao) this.bind(5, U.ao);
+      this.drawGroup({ ...g, count: 1 }, this.use(g.main()), { uShadow: 2, uShadowZ: 4, uAO: 5, uT: 2.5 });
+      gl.bindSampler(2, null); gl.bindSampler(4, null);
+      yield;
+    }
     U.ready = () => this.ready(U.back) && U.groups.every((g) => this.ready(g.main()));
     return U;
   }
@@ -288,7 +313,8 @@ export class Renderer {
         gl.drawArraysInstanced(gl.POINTS, 0, g.verts, g.count);
       }
       gl.bindSampler(2, null); gl.disable(gl.BLEND);
-      yield;
+      // cheap for the script but not for the GPU: only a few directions per frame
+      yield (i + 1) % (this.bakeStep || 4) ? undefined : 'wait';
     }
     gl.deleteFramebuffer(fb);
     U.ao = ao;
@@ -302,7 +328,7 @@ export class Renderer {
     let cy = U.center[1], cx = 0, D = 12;
     for (let k = 0; k < 24; k++) {
       let l = 9, r = -9, t = -9, b = 9;
-      for (const v of views) for (const p of U.points) {
+      for (const v of views) for (const p of U.hull) {
         const q = sub(p, [0, cy, 0]), z = D - dot(q, v.z), X = (F * dot(q, v.x)) / z, Y = (F * dot(q, v.y)) / z;
         if (X < l) l = X; if (X > r) r = X; if (Y < b) b = Y; if (Y > t) t = Y;
       }
@@ -418,7 +444,7 @@ export class Renderer {
       return;
     }
     P = this.use(this.post.mark); this.bind(5, this.targets.cells.tex[0]); this.bind(6, this.targets.cells.tex[1]);
-    this.set(P, { uA: 3, uCells: 5, uEdges: 6, uGrid: [this.cols, this.rows], uCell: this.cell, uTime: time, uStrength: look.cells ?? 1 });
+    this.set(P, { uA: 3, uCells: 5, uEdges: 6, uGrid: [this.cols, this.rows], uCell: this.cell, uTime: time, uStrength: (look.cells ?? 1) * (this.cell < 5 ? 0.72 : 1) });
     this.full3();
   }
 

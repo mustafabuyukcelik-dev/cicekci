@@ -18,6 +18,7 @@ body { margin: 0; -webkit-tap-highlight-color: transparent; background: var(--bg
 #hero { position: relative; height: 100vh; height: 100dvh; background: #000; overflow: hidden; }
 .stage { position: absolute; inset: 0; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.stage .still { position: absolute; left: 0; top: 0; width: 60%; height: 100%; object-fit: contain; padding: 14px 0 90px; }
 #fx { pointer-events: none; }
 
 .brand {
@@ -59,7 +60,7 @@ body { margin: 0; -webkit-tap-highlight-color: transparent; background: var(--bg
 
 .caption { position: absolute; left: calc(24px + env(safe-area-inset-left)); bottom: 96px; z-index: 3; max-width: 520px; pointer-events: none; }
 .caption-title { display: block; font-family: var(--serif); font-size: 34px; color: #fff; text-shadow: 0 2px 20px #000; }
-.caption-sub { display: block; font-family: var(--mono); font-size: 12.5px; color: #cdbfc7; opacity: 0.85; }
+.caption-sub { display: block; max-width: 270px; margin-top: 4px; font-family: var(--mono); font-size: 12px; line-height: 1.5; color: #cdbfc7; opacity: 0.85; text-shadow: 0 0 6px #000, 0 0 2px #000; }
 
 .picker {
   position: absolute; left: calc(16px + env(safe-area-inset-left)); bottom: 16px; z-index: 3; display: flex; gap: 8px;
@@ -75,22 +76,22 @@ body { margin: 0; -webkit-tap-highlight-color: transparent; background: var(--bg
 }
 @media (hover: hover) { .pick:hover { transform: translateY(-2px); opacity: 1; } }
 .pick.on { border-color: var(--pink); box-shadow: 0 0 14px rgba(243, 155, 176, 0.5); opacity: 1; }
-.pick canvas { width: 100%; height: 100%; display: block; }
+.pick img { width: 100%; height: 100%; display: block; object-fit: cover; }
 .pick .bar { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--pink); width: 0; }
 
 /* code panel: translucent layer on the right on desktop */
 .code {
   position: absolute; top: 0; right: 0; bottom: 0; width: 40%; z-index: 2;
-  background: linear-gradient(90deg, rgba(4, 3, 6, 0.35), rgba(4, 3, 6, 0.78) 18%);
+  background: linear-gradient(90deg, rgba(4, 3, 6, 0), rgba(4, 3, 6, 0.1) 4%, rgba(4, 3, 6, 0.36) 10%, rgba(4, 3, 6, 0.66) 18%, rgba(4, 3, 6, 0.8) 28%);
   display: flex; flex-direction: column; font-family: var(--mono); padding-top: 64px; touch-action: pan-y;
 }
-.code-head { display: flex; align-items: center; gap: 10px; padding: 8px 16px; font-size: 12px; color: #9d8f97; border-bottom: 1px solid var(--line); }
+.code-head { display: flex; align-items: center; gap: 10px; padding: 8px 16px; font-size: 12px; color: #9d8f97; border-bottom: 1px solid; border-image: linear-gradient(90deg, transparent, var(--line) 18%) 1; }
 .dots i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #3a3036; margin-right: 5px; }
 .dots i:first-child { background: #b35468; }
 .code-file { color: #d9cbd2; }
 .code-status { margin-left: auto; color: var(--pink); }
 .code-body {
-  flex: 1; overflow: hidden; padding: 10px 0 40vh; font-size: 12.5px; line-height: 1.62; color: #d6d0d3;
+  flex: 1; overflow: hidden; padding: 10px 0 20px; font-size: 12.5px; line-height: 1.62; color: #d6d0d3;
   mask-image: linear-gradient(transparent, #000 12%, #000 100%);
 }
 .ln { display: flex; white-space: pre-wrap; padding: 0 14px 0 0; }
@@ -120,7 +121,7 @@ body { margin: 0; -webkit-tap-highlight-color: transparent; background: var(--bg
   }
   .pick { width: 50px; height: 58px; border-radius: 12px; }
   .code {
-    position: relative; width: 100%; flex: 0 0 34%; min-height: 150px; max-height: 360px; padding-top: 0;
+    position: relative; width: 100%; flex: 0 0 30%; min-height: 150px; max-height: 360px; padding-top: 0;
     background: #050407; border-top: 1px solid var(--line);
     padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right);
   }
@@ -128,8 +129,10 @@ body { margin: 0; -webkit-tap-highlight-color: transparent; background: var(--bg
   .code-body { font-size: 11.5px; line-height: 1.55; padding: 8px 0 24px; }
   .ln { padding-right: 10px; }
   .ln .no { flex-basis: 32px; padding-right: 9px; font-size: 10px; }
-  .caption { left: calc(16px + env(safe-area-inset-left)); top: calc(66px + env(safe-area-inset-top)); bottom: auto; }
-  .caption-title { font-size: 21px; }
+  /* the title shares the row with the wordmark, so nothing sits on the flower */
+  .caption { left: auto; right: calc(16px + env(safe-area-inset-right)); top: calc(20px + env(safe-area-inset-top)); bottom: auto; text-align: right; max-width: calc(100% - 172px); }
+  .caption-title { font-size: clamp(16px, 5vw, 24px); line-height: 1.1; }
+  .stage .still { width: 100%; padding: 64px 0 6px; }
   .caption-sub { display: none; }
   .brand { padding: calc(12px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 12px calc(16px + env(safe-area-inset-left)); }
   .logo { font-size: 30px; }
@@ -140,7 +143,7 @@ body { margin: 0; -webkit-tap-highlight-color: transparent; background: var(--bg
   .brand { padding: calc(8px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 8px calc(16px + env(safe-area-inset-left)); }
   .logo { font-size: 28px; }
   .caption { bottom: 70px; }
-  .caption-title { font-size: 20px; }
+  .caption-title { font-size: 17px; line-height: 1.15; max-width: 110px; }
   .caption-sub { display: none; }
   .picker { bottom: calc(6px + env(safe-area-inset-bottom)); max-width: calc(58% - 24px); }
   .pick { width: 40px; height: 48px; }

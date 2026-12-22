@@ -25,7 +25,8 @@ export class Show {
     canvas.addEventListener('webglcontextrestored', () => { // phones drop the context in the background
       this.built.clear(); this.jobs.clear(); this.start(); this.lost = false;
       if (this.size) this.resize(...this.size);
-      this.U = null; this.waiting = this.index;
+      this.U = null;
+      if (this.index >= 0) { const e = this.elapsed; this.waiting = this.index; this.resume = e; this.prepare(this.index); }
     });
   }
   start() {
@@ -62,6 +63,7 @@ export class Show {
     for (const [i, job] of this.jobs) {
       while (performance.now() < end) {
         const s = job.next();
+        if (s.value === 'wait') return; // shaders still compiling: come back next frame
         if (s.done) { this.jobs.delete(i); this.built.set(i, s.value); break; }
       }
       if (performance.now() >= end) return;
@@ -73,11 +75,11 @@ export class Show {
     i = (i + this.flowers.length) % this.flowers.length;
     this.waiting = i;
     this.prepare(i);
-    if (now) this.onChange?.(i, this.flowers[i]);
+    if (now) this.onChange?.(i, this.flowers[i], true);
   }
   go(i) {
     const was = this.index;
-    this.index = i; this.waiting = undefined; this.elapsed = this.still ? TIME.grow + TIME.bloom + 1 : 0; this.age = 0;
+    this.index = i; this.waiting = undefined; this.elapsed = this.still ? TIME.grow + TIME.bloom + 1 : this.resume ?? 0; this.resume = undefined; this.age = 0;
     if (was >= 0 && this.isNew(was) && this.U && !this.lost) { this.r.keep(); this.mix = 0; } else this.mix = 0;
     this.U = this.built.get(i) || null;
     if (!this.isNew(i)) this.legacy?.load(i);
@@ -101,6 +103,7 @@ export class Show {
     const real = dt; dt = Math.min(dt, 0.05);
     if (!this.still) this.time += dt;
     this.elapsed += dt; this.age += dt;
+    this.r.bakeStep = this.index < 0 ? 16 : this.waiting !== undefined ? 4 : 1;
     this.work(this.index < 0 || this.waiting !== undefined ? 14 : this.elapsed > 1 ? 3 : 0);
     if (this.auto && this.waiting === undefined && this.elapsed > TOTAL) this.select(this.index + 1, false);
     if (this.waiting !== undefined && this.has(this.waiting)) this.go(this.waiting);

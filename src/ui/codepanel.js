@@ -68,6 +68,7 @@ export class CodePanel {
   }
 
   update(T, phaseLabel) {
+    if (!this.src) return;
     if (phaseLabel !== this.lastLabel) {
       this.status.textContent = phaseLabel;
       this.lastLabel = phaseLabel;
@@ -81,6 +82,8 @@ export class CodePanel {
       rem -= this.lines[line].length + 1;
       line++;
     }
+    // after a jump, catch up over a few frames instead of all at once
+    if (line - this.shown > 14) { line = this.shown + 14; rem = this.lines[line].length; this.typed = -1; }
     while (this.shown < line) {
       if (!this.cur) this.cur = this.addLine(this.shown);
       this.cur.code.innerHTML = highlight(this.lines[this.shown]) || ' ';

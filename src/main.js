@@ -1,7 +1,6 @@
 import './style.css';
-import { Stage, GROW, BLOOM, IDLE, snapshot } from './engine/stage.js';
-import { GPU } from './engine/gpu.js';
-import { Raster } from './engine/raster.js';
+import { Stage, GROW, BLOOM, IDLE } from './engine/stage.js';
+import { Show } from './render/show.js';
 import { CodePanel } from './ui/codepanel.js';
 import { flowerMark } from './ui/mark.js';
 import './fonts.css';
@@ -31,17 +30,55 @@ const capSub = hero.querySelector('.caption-sub');
 const picker = hero.querySelector('.picker');
 let paused = false; // tap on the hero toggles this
 
-const stage = new Stage(document.getElementById('gl'), document.getElementById('fx'), flowers, {
-  onChange(i, mod) {
-    code.setSource(mod.file, mod.source);
-    capTitle.textContent = mod.meta.title;
-    capSub.textContent = mod.meta.caption;
-    picker.querySelectorAll('.pick').forEach((p, j) => p.classList.toggle('on', j === i));
-    // keep the active thumbnail in view
-    const on = picker.children[i];
-    if (on) picker.scrollTo({ left: on.offsetLeft - (picker.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' });
+// ?raw shows the scene without the character cells, ?still (or the system setting) stops all motion
+const params = new URLSearchParams(location.search);
+const coarse = window.matchMedia('(pointer: coarse)').matches;
+const still = params.has('still') || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const base = import.meta.env.BASE_URL;
+
+function onChange(i, mod, soon) {
+  if (!soon) code.setSource(mod.file, mod.source); // the code follows when the flower itself changes
+  capTitle.textContent = mod.meta.title;
+  capSub.textContent = mod.meta.caption;
+  picker.querySelectorAll('.pick').forEach((p, j) => p.classList.toggle('on', j === i));
+  // keep the active thumbnail in view
+  const on = picker.children[i];
+  if (on) picker.scrollTo({ left: on.offsetLeft - (picker.clientWidth - on.offsetWidth) / 2, behavior: still ? 'auto' : 'smooth' });
+}
+
+// flowers that are not on the new renderer yet still use the first one
+const oldCanvases = [document.getElementById('gl'), document.getElementById('fx')];
+let old = null, oldSize = null;
+const legacy = {
+  show(on) { oldCanvases.forEach((c) => (c.style.visibility = on ? '' : 'hidden')); },
+  load(i) {
+    if (!old) { old = new Stage(...oldCanvases, flowers); old.auto = false; }
+    old.mod = flowers[i];
+    old.resize(...oldSize);
+    old.load(i);
+    old.time = 3;
   },
-});
+  frame(dt, elapsed, total) {
+    const end = GROW + BLOOM + IDLE, out = elapsed - (total - 1.1);
+    old.elapsed = still ? GROW + BLOOM + 2 : (out > 0 ? end + Math.min(out, 1.05) : Math.min(elapsed, end - 0.1)) - dt;
+    old.frame(still ? 0 : dt);
+  },
+};
+
+const small = () => Math.min(window.innerWidth, window.innerHeight) < 560;
+let stage;
+try {
+  stage = new Show(document.getElementById('flower'), flowers, { onChange, legacy, lite: coarse || small(), still, raw: params.has('raw') });
+} catch (err) {
+  // no WebGL2: a finished picture of every flower instead of the live one
+  console.info('WebGL2 yok, resim gösteriliyor');
+  const img = Object.assign(document.createElement('img'), { className: 'still', alt: '' });
+  stageEl.prepend(img);
+  stage = {
+    index: 0, elapsed: 0, T: 3, phase: 'idle', progress: 0, resize() {}, draw() {}, frame() {},
+    select(i) { this.index = (i + flowers.length) % flowers.length; img.src = `${base}stills/${flowers[this.index].meta.id}.webp`; img.alt = flowers[this.index].meta.title; onChange(this.index, flowers[this.index]); },
+  };
+}
 
 // picker thumbnails
 flowers.forEach((f, i) => {
@@ -49,7 +86,7 @@ flowers.forEach((f, i) => {
   b.className = 'pick';
   b.title = f.meta.title;
   b.setAttribute('aria-label', f.meta.title);
-  b.innerHTML = '<canvas width="96" height="112"></canvas><span class="bar"></span>';
+  b.innerHTML = `<img src="${base}thumbs/${f.meta.id}.webp" width="54" height="64" alt="" draggable="false" decoding="async"><span class="bar"></span>`;
   b.onclick = () => {
     stage.select(i);
     setPaused(false);
@@ -59,36 +96,31 @@ flowers.forEach((f, i) => {
 
 // side-by-side (code panel over the right side) on desktops and on phones held sideways
 const sideBySide = window.matchMedia('(orientation: landscape) and (min-width: 900px), (orientation: landscape) and (max-height: 500px)');
-const coarse = window.matchMedia('(pointer: coarse)').matches;
-let quality = 1; // grows (coarser cells) if a phone can't keep up
 let lastSize = '';
 
 function layout(force) {
-  const r = stageEl.getBoundingClientRect();
-  const key = `${Math.round(r.width)}x${Math.round(r.height)}`;
-  if (!force && key === lastSize) return;
+  const r = stageEl.getBoundingClientRect(), w = Math.round(r.width), h = Math.round(r.height);
+  const key = `${w}x${h}@${window.devicePixelRatio}`;
+  if (!w || !h || (!force && key === lastSize)) return;
   lastSize = key;
-  const wide = sideBySide.matches;
-  const small = Math.min(window.innerWidth, window.innerHeight) < 560;
-  // finer cells than before: more detail, still cheap (the raster cost follows the points)
-  let cell = wide ? Math.max(3, Math.min(5, r.height / 215)) : Math.max(2.4, Math.min(4, r.height / 165));
-  cell *= quality;
-  // phones: cap the backing-store pixel ratio, the glyph texture still reads crisply
-  const maxDpr = small || coarse ? 1.5 : 2;
-  stage.resize(r.width, r.height, wide ? [0, small ? 0.58 : 0.6] : [0, 1], cell, maxDpr);
-  stage.checkDensity();
-  if (paused) stage.frame(0);
+  const wide = sideBySide.matches, panel = wide ? 1 - code.root.offsetWidth / w : 2;
+  // the flower gets everything between the wordmark and the thumbnails
+  const under = wide ? hero.clientHeight - picker.offsetTop + 10 : 6;
+  const over = wide ? 14 : hero.querySelector('.logo').getBoundingClientRect().bottom + 8;
+  const rect = [wide ? 0.015 : 0.02, over / h, wide ? panel - 0.015 : 0.98, 1 - under / h];
+  oldSize = [w, h, wide ? [0, panel] : [0, 1], wide ? Math.max(3, Math.min(5, h / 215)) : Math.max(2.4, Math.min(4, h / 165)), small() || coarse ? 1.5 : 2];
+  stage.resize(w, h, rect, panel);
+  if (old) old.resize(...oldSize);
+  if (paused && stage.U) stage.draw();
 }
 
-const params = new URLSearchParams(location.search);
-const startAt = Math.max(0, ORDER.indexOf(params.get('f')));
-stage.mod = flowers[startAt];
+const startAt = Math.max(0, flowers.findIndex((f) => f.meta.id === params.get('f')));
 layout(true);
-stage.load(startAt);
-if (params.has('t')) stage.elapsed = parseFloat(params.get('t'));
+stage.select(startAt);
 if (params.has('hold')) stage.auto = false;
 window.addEventListener('resize', () => layout());
 window.addEventListener('orientationchange', () => setTimeout(() => layout(true), 250));
+if (params.has('debug')) window.__show = stage;
 
 // ---------------- pause / swipe / tap ----------------
 const pausedEl = hero.querySelector('.paused');
@@ -114,7 +146,7 @@ hero.addEventListener('pointerup', (e) => {
   touch = null;
   if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) {
     // swipe left = next flower, swipe right = previous
-    stage.select(stage.index + (dx < 0 ? 1 : -1));
+    stage.select((stage.waiting ?? stage.index) + (dx < 0 ? 1 : -1));
     setPaused(false);
     hideHint();
   } else if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && dt < 400) {
@@ -125,66 +157,25 @@ hero.addEventListener('pointerup', (e) => {
 hero.addEventListener('pointercancel', () => (touch = null));
 // keyboard: arrows change flower, space pauses
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowRight') stage.select(stage.index + 1);
-  else if (e.key === 'ArrowLeft') stage.select(stage.index - 1);
-  else if (e.key === ' ') { e.preventDefault(); setPaused(!paused); }
+  if (e.key === 'ArrowRight') stage.select((stage.waiting ?? stage.index) + 1);
+  else if (e.key === 'ArrowLeft') stage.select((stage.waiting ?? stage.index) - 1);
+  else if (e.key === ' ' && !e.target.closest?.('button')) { e.preventDefault(); setPaused(!paused); }
 });
 
 // ---------------- render loop ----------------
 let last = performance.now();
 document.addEventListener('visibilitychange', () => (last = performance.now()));
-let slowFrames = 0;
 
 function loop(now) {
   const dt = (now - last) / 1000;
   last = now;
   // nothing is drawn while the tab is hidden or the user paused
   if (!document.hidden && !paused) {
-    const t0 = performance.now();
     stage.frame(dt);
-    const ms = performance.now() - t0;
-    window.__perf = (window.__perf || ms) * 0.95 + ms * 0.05;
-    // adaptive quality: if frames stay slow, use fewer (larger) cells
-    slowFrames = dt > 0.024 || ms > 14 ? slowFrames + 1 : Math.max(0, slowFrames - 1);
-    if (slowFrames > 90 && quality < 1.7) {
-      quality *= 1.2;
-      slowFrames = 0;
-      layout(true);
-    }
-    const e = stage.elapsed;
-    const phase = e < GROW ? 'grow' : e < GROW + BLOOM ? 'bloom' : e < GROW + BLOOM + IDLE ? 'idle' : 'fade';
-    code.update(stage.T, PHASES[phase]);
+    code.update(still ? 3 : stage.T, PHASES[stage.phase]);
     const bar = picker.children[stage.index]?.querySelector('.bar');
-    if (bar) bar.style.width = `${Math.min(100, (e / (GROW + BLOOM + IDLE)) * 100)}%`;
+    if (bar) bar.style.width = `${stage.progress * 100}%`;
   }
-  if (params.has('freeze')) return;
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
-if (params.has('freeze')) {
-  // debug: render a single frame at ?t=
-  stage.time = stage.elapsed;
-  stage.frame(0);
-}
-
-// ---------------- thumbnails ----------------
-// render still snapshots one by one when the browser is idle
-const snapCanvas = document.createElement('canvas');
-snapCanvas.width = 480;
-snapCanvas.height = 600;
-let snapGPU = null;
-const snapRas = new Raster();
-const idle = window.requestIdleCallback || ((cb) => setTimeout(cb, 120));
-function renderSnap(i) {
-  if (i >= flowers.length) return;
-  try {
-    snapGPU = snapGPU || new GPU(snapCanvas, { preserve: true });
-    snapshot(flowers[i], snapGPU, snapRas, 120, 150, 4);
-    const t = picker.children[i]?.querySelector('canvas');
-    t?.getContext('2d').drawImage(snapCanvas, 40, 20, 400, 467, 0, 0, 96, 112);
-  } catch (err) {
-    console.warn('snapshot failed', err);
-  }
-  idle(() => renderSnap(i + 1));
-}
-setTimeout(() => idle(() => renderSnap(0)), 1500);

@@ -7,7 +7,7 @@ import { bow, blade, leaf, satin } from '../render/parts.js';
 const HEADS = [
   [0.18, 0.94, 0.4, 1.24, 0.04, 0.28, 1], [0.36, 1.94, -0.06, 1.14, 0.2, 0.36, 0.9], [-0.33, 1.77, -0.02, 1.14, -0.16, 0.95, 0.75],
   [0.22, 1.54, -0.14, 1.12, -0.3, 0.8, 0.7], [-0.62, 1.38, -0.02, 1.0, -0.75, 0.42, 0.7], [-0.25, 1.32, 0.2, 1.14, -0.02, 0.74, 0.8],
-  [0.62, 1.42, -0.18, 1.06, 0.8, 0.3, 0.55], [0.66, 0.96, 0.0, 1.06, 0.9, 0.06, 0.65], [-0.42, 0.98, 0.04, 1.04, -0.34, 0.6, 0.8],
+  [0.62, 1.42, -0.18, 1.06, 0.8, 0.3, 0.55], [0.66, 0.96, 0.0, 1.06, 0.9, 0.06, 0.65], [-0.46, 1.02, 0.02, 1.0, -0.4, 0.62, 0.8],
   [-0.54, 0.62, 0.32, 0.96, -0.4, 0.24, 0.9], [0.02, 1.72, -0.34, 0.9, 0.05, 0.75, 0.6],
 ];
 const DISC = 0.1;
@@ -43,6 +43,7 @@ export function build(b) {
   const leaves = b.mesh({ at: blade({ wide: 0.27, lean: 0.35, curl: 0.45, fold: 0.35, ruffle: 0.03 }), nu: 16, nv: 9, keys: 4, kinds: 3, skin: 'leaf' });
   for (let i = 0; i < 14; i++) {
     const a = i * 2.4 + 0.4;
+    if (sin(a) > 0.55) continue; // keep the knot of the bow free
     b.put(leaves, { pos: [cos(a) * 0.06, 0.1 + 0.12 * hash(i, 4), sin(a) * 0.06], turn: -a, tilt: b.rnd.range(0.1, 0.75), scale: b.rnd.range(0.42, 0.66), kind: i % 3, appear: [0.4 + 0.03 * i, 1], from: 0.6, to: 1.5, tint: b.rnd() });
   }
   bow(b, { pos: [0, 0, 0.1], size: 0.86, when: [1.3, 1.85], second: false, lift: 0.3, tail: 1.02, wide: 0.27 });
@@ -79,7 +80,7 @@ function calyx(u, v, open) {
 
 export const skins = {
   petal: /* glsl */ `
-float relief(vec2 uv, float seed){ return .0012 * noise(vec2(uv.y * 9. + seed * 30., uv.x * 1.5)) + .0009 * cos(uv.y * 25.) * smoothstep(0., .2, uv.x); }
+float relief(vec2 uv, float seed){ return .0018 * noise(vec2(uv.y * 9. + seed * 30., uv.x * 1.5)) + .0016 * cos(uv.y * 25.) * smoothstep(0., .2, uv.x); }
 void skin(inout Surf s){
   float u = s.uv.x, v = s.uv.y, vein = noise(vec2(v * 12. + s.seed * 50., u * 2.));
   vec3 white = mix(${rgb('#dcd5cc')}, ${rgb('#f3ecdc')}, .5 * vein + .5 * s.tint);
@@ -120,7 +121,7 @@ export const meta = {
   pitch: 0.12,
   look: {
     key: [-0.62, 0.78, 0.36], keyColor: '#ffefd8', keyPower: 1.5, fill: [0.8, -0.1, 0.6], fillColor: '#a08fb0', fillPower: 0.3,
-    rim: [0.6, 0.5, -0.6], rimColor: '#ffe6c8', rimPower: 0.6, sky: '#94909c', ground: '#33292e', skyPower: 0.72, exposure: 0.92, ao: 1.5, soft: 0.014, bloom: 0.03,
+    rim: [0.6, 0.5, -0.6], rimColor: '#ffe6c8', rimPower: 0.6, sky: '#94909c', ground: '#33292e', skyPower: 0.66, exposure: 0.76, ao: 1.6, soft: 0.014, bloom: 0.03,
   },
   motes: { count: 70, color: '#dfe2ff', size: [1.1, 6], rise: 0.002, power: 0.7 },
   glints: 4,
