@@ -49,7 +49,7 @@ export const blade = ({ wide = 0.1, lean = 0.5, curl = 0.9, fold = 0.45, ruffle 
 
 // ---------------- satin bow ----------------
 // kinds: 0 right loop, 1 left loop, 2 right tail, 3 left tail, 4 knot
-export function bow(b, { pos = [0, 0, 0], size = 1, skin = 'ribbon', bone = 0, when = [1.3, 1.85], loop = 0.62, wide = 0.25, tail = 0.95, lift = 0.22, spread = 0.36, second = true, turn = 0 }) {
+export function bow(b, { pos = [0, 0, 0], size = 1, skin = 'ribbon', bone = 0, when = [1.3, 1.85], loop = 0.62, wide = 0.25, tail = 0.95, lift = 0.22, spread = 0.36, second = true, turn = 0, wave: wavy = 1, extra = false }) {
   const L = (u, v, open, k) => {
     const s = k ? -1 : 1, o = mix(0.35, 1, open), h = k ? 0.94 : 1.04;
     const out = 1 - pow(abs(2 * u - 1), 2.3), side = sin(u * TAU); // out and back, front then behind
@@ -65,10 +65,10 @@ export function bow(b, { pos = [0, 0, 0], size = 1, skin = 'ribbon', bone = 0, w
     const s = k ? -1 : 1, len = tail * (k ? 0.92 : 1.05) * mix(0.2, 1, open);
     const t = u * (1 - 0.17 * (1 - abs(v)) * smooth(0.6, 1, u)); // swallow-tail end
     const full = smooth(0, 0.7, t), w = wide * mix(0.2, 0.86, full);
-    const sway = 0.05 * sin(t * 5.2 + k * 2) * t, roll = 0.55 * sin(t * 3.4 + k * 1.9 + 0.4) * t;
+    const sway = 0.05 * wavy * sin(t * 5.2 + k * 2) * t, roll = 0.55 * wavy ** 0.5 * sin(t * 3.4 + k * 1.9 + 0.4) * t;
     const folds = cos(v * PI * 2 + k) * 0.034 * (1 - full * 0.6) + 0.06 * sin(v * 2.6 + t * 3 + k) * full;
     const cx = s * (spread * t * (1.25 - 0.35 * t)) + s * sway;
-    return [cx + v * w * cos(roll) + folds * sin(roll), -len * t - v * w * 0.22 * s, 0.1 + 0.1 * sin(t * 2.6) + folds + v * w * sin(roll)];
+    return [cx + v * w * cos(roll) + folds * sin(roll), -len * t - v * w * 0.22 * s, 0.1 + 0.1 * sin(t * 2.6) + 0.05 * (wavy - 1) * sin(t * 9 + k) * t + folds + v * w * sin(roll)];
   };
   const K = (u, v, open) => { // the knot: a small pillow with folds across it
     const a = (u - 0.5) * PI, c = pow(cos(a), 0.55), b0 = v * PI, q = (x) => sign(x) * pow(abs(x), 0.75);
@@ -83,6 +83,7 @@ export function bow(b, { pos = [0, 0, 0], size = 1, skin = 'ribbon', bone = 0, w
     const roll = qMul(base.rot, qAxis([0, 0, 1], k ? -0.1 : 0.12));
     b.put(loops, { ...base, rot: roll, kind: k, from: t0 + 0.05 * k, to: t1, appear: [t0, t0 + d * 0.4] });
     b.put(tails, { ...base, kind: k, from: t0 + 0.1, to: t1 + 0.1, appear: [t0, t0 + d * 0.4] });
+    if (extra && k) b.put(tails, { ...base, rot: qMul(base.rot, qAxis([0, 0, 1], 0.42)), pos: mad(pos, [0, 0, -0.03], size), scale: size * 1.12, kind: k, from: t0 + 0.14, to: t1 + 0.12, appear: [t0, t0 + d * 0.4] });
     // a smaller pair of loops behind the first
     if (second) b.put(loops, { ...base, pos: mad(pos, [0, -0.03, -0.06], size), rot: qMul(base.rot, qAxis([0, 0, 1], k ? 0.42 : -0.46)), scale: size * 0.74, kind: k, from: t0 + 0.12, to: t1 + 0.08, appear: [t0, t0 + d * 0.5] });
   }
