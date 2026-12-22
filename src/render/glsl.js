@@ -1,6 +1,8 @@
 // Shader source, in pieces. Flower modules add their own "skins" (petal colour,
 // ribs, veins) and backdrop; everything else about light lives here.
 
+import { rgb } from './math.js';
+
 export const COMMON = /* glsl */ `
 #define PI 3.14159265
 float h11(float x){ return fract(sin(x * 127.1 + 3.1) * 43758.5453); }
@@ -21,7 +23,7 @@ const GEOMETRY = /* glsl */ `
 layout(location=0) in vec2 aUV;
 layout(location=1) in vec4 i0; layout(location=2) in vec4 i1; layout(location=3) in vec4 i2;
 layout(location=4) in vec4 i3; layout(location=5) in vec4 i4; layout(location=6) in vec4 i5;
-uniform sampler2D uBones; uniform float uT, uTime;
+uniform sampler2D uBones; uniform float uT, uTime, uThin; uniform mat4 uVP;
 vec3 qrot(vec4 q, vec3 v){ vec3 t = 2. * cross(q.xyz, v); return v + q.w * t + cross(q.xyz, t); }
 void boneAt(float b, out vec4 q, out vec4 t){ int i = int(b) * 2; q = texelFetch(uBones, ivec2(i & 1023, i >> 10), 0); i++; t = texelFetch(uBones, ivec2(i & 1023, i >> 10), 0); }
 #ifdef STEM
@@ -38,6 +40,7 @@ void surface(out vec3 P, out vec3 N, out float open){
   vec3 T = normalize(3.*s*s*(p1-p0) + 6.*s*t*(p2-p1) + 3.*t*t*(p3-p2) + vec3(0., 1e-5, 0.));
   vec3 B = normalize(cross(T, vec3(.02, .01, 1.))), Q = cross(B, T);
   float a = aUV.y * PI, r = mix(i3.x, i3.y, t) * smoothstep(0., .04, g) * t0.w;
+  if (uThin > 0.) r = max(r, uThin * (uVP * vec4(C, 1.)).w * smoothstep(0., .04, g)); // hair-thin parts never get thinner than about a cell
   N = B * cos(a) + Q * sin(a);
   if (aUV.x < .01) { r = 0.; N = -T; }
   P = C + N * r; open = g;
@@ -72,7 +75,7 @@ void surface(out vec3 P, out vec3 N, out float open){
 `;
 
 export const VS_MAIN = (defs) => HEAD + defs + GEOMETRY + /* glsl */ `
-uniform mat4 uVP; uniform sampler2D uAO; uniform ivec3 uAoAt; // base index, verts per instance, on/off
+uniform sampler2D uAO; uniform ivec3 uAoAt; // base index, verts per instance, on/off
 out vec3 vP, vN; out vec2 vUV; out vec4 vI; out vec2 vAO; out vec4 vC;
 void main(){
   vec3 P, N; float open; surface(P, N, open);
@@ -87,13 +90,13 @@ void main(){
 }`.replace('h_seed()', 'fract(i0.x * 7.3 + i2.y * 13.7)');
 
 export const VS_DEPTH = (defs) => HEAD + defs + GEOMETRY + `
-uniform mat4 uVP; void main(){ vec3 P, N; float o; surface(P, N, o); gl_Position = uVP * vec4(P, 1.); }`;
+void main(){ vec3 P, N; float o; surface(P, N, o); gl_Position = uVP * vec4(P, 1.); }`;
 export const FS_DEPTH = HEAD + `void main(){}`;
 
 // ambient-occlusion baking: every vertex is a point in the AO texture that asks
 // "can I see the sky in this direction?"; many directions are summed up
 export const VS_BAKE = (defs) => HEAD + defs + GEOMETRY + `
-uniform mat4 uVP; uniform ivec3 uAoAt; uniform vec2 uAoSize; uniform vec3 uDir; uniform float uBias;
+uniform ivec3 uAoAt; uniform vec2 uAoSize; uniform vec3 uDir; uniform float uBias;
 out vec3 vS; out float vD;
 void main(){ vec3 P, N; float o; surface(P, N, o);
   int i = uAoAt.x + INSTANCE * uAoAt.y + gl_VertexID;
@@ -194,6 +197,9 @@ void main(){
   c *= 1. - .82 * smoothstep(uPanel - .16, uPanel + .1, vUV.x);
   o = vec4(max(c, 0.), 1.);
 }`;
+// things far behind the flower: drawn small, blurred, laid over the backdrop
+export const FS_FAR = HEAD + `in vec2 vUV; out vec4 o; uniform sampler2D uA; uniform vec2 uPx; uniform float uFog; void main(){ vec4 c = vec4(0.); float n = 0.;
+  for (int i = 0; i < 28; i++) { float f = float(i) + .5, a = f * 2.39996; c += texture(uA, vUV + vec2(cos(a), sin(a)) * sqrt(f / 28.) * uPx); n++; } c /= n; o = vec4(c.rgb * uFog, mix(1., c.a, mix(uFog, 1., .4))); }`;
 export const FS_COPY = HEAD + `in vec2 vUV; out vec4 o; uniform sampler2D uA; void main(){ o = texture(uA, vUV); }`;
 
 // soft round motes, stars and four-pointed glints
@@ -252,8 +258,25 @@ void main(){
 }`;
 // step 2: every cell is a dim tile of its own colour with a brighter mark on it
 export const FS_MARK = HEAD + COMMON + /* glsl */ `
-in vec2 vUV; out vec4 o; uniform sampler2D uA, uCells, uEdges; uniform vec2 uGrid; uniform float uCell, uTime, uStrength, uScan;
+in vec2 vUV; out vec4 o; uniform sampler2D uA, uCells, uEdges; uniform vec2 uGrid; uniform float uCell, uTime, uStrength, uScan, uPrint; uniform vec4 uPaper;
+// a poster: one ink on crimson paper. The light of the scene becomes the size of the dots
+vec3 poster(vec2 at, vec2 full){
+  float pitch = max(uCell * 1.15, 3.2); mat2 T = mat2(.7071, .7071, -.7071, .7071); vec2 g = T * at / pitch, ink = vec2(0.); float dotty = 0.;
+  for (int y = 0; y <= 1; y++) for (int x = 0; x <= 1; x++) { vec2 c = floor(g - .5) + .5 + vec2(x, y);
+    vec3 s = textureLod(uA, (c * T) * pitch / full, 0.).rgb; float l = clamp(dot(s, vec3(.62, .3, .08)) * 1.28, 0., 1.);
+    float r = .74 * sqrt(smoothstep(.03, .92, l)), d = length(g - c); dotty = max(dotty, smoothstep(r + .5 / pitch, r - .5 / pitch, d) * step(.05, r)); }
+  vec2 p = at / uCell; float grain = noise(p * 1.7) * .6 + h21(floor(at)) * .4, worn = fbm(p * .035), k = 0.;
+  for (int i = 0; i < 9; i++) { float f = float(i); vec2 o = vec2(h11(f), h11(f + 20.)) * full, d = vec2(cos(h11(f + 40.) * 1.2 + .9), sin(h11(f + 40.) * 1.2 + .9)), q = at - o; // hairline scratches
+    float t = dot(q, d) / full.y, w = abs(dot(q, vec2(-d.y, d.x)) + 3. * uCell * (noise(vec2(t * 9., f)) - .5)); k = max(k, smoothstep(.55 * uCell * .5, .0, w) * smoothstep(.16 + .2 * h11(f + 60.), .0, abs(t)) * step(.45, noise(vec2(t * 90., f * 7.)))); }
+  vec3 red = ${rgb('#c4122c')}, paper = red * (.62 + .3 * grain) * (.82 + .3 * worn), black = ${rgb('#0c090a')} * (.7 + .9 * grain);
+  paper = pow(paper, vec3(.4545)); black = pow(black, vec3(.4545)); red = pow(red * (.86 + .26 * grain), vec3(.4545));
+  vec3 c = mix(black, red * 1.04, dotty * (1. - .5 * smoothstep(.62, .8, worn) * step(.5, grain)));
+  c = mix(c, vec3(.55, .47, .46), k * .5);
+  vec2 b = abs(at / full - uPaper.xy) - uPaper.zw; b *= full / uCell; float edge = max(b.x, b.y) + 1.4 * (noise(p * .5) - .5) + .8 * (grain - .5);
+  return mix(c, mix(paper, vec3(.86, .5, .5), k * .55), smoothstep(-.4, .4, edge)); }
 void main(){
+  if (uPrint > 0. && texelFetch(uEdges, ivec2(gl_FragCoord.xy / uCell), 0).z > .5) { vec2 full = uGrid * uCell; float u = gl_FragCoord.x / full.x;
+    o = vec4(poster(gl_FragCoord.xy, full) * (1. - .93 * smoothstep(uPrint - .035, uPrint + .012, u)), 1.); return; }
   vec2 px = gl_FragCoord.xy / uCell; ivec2 id = ivec2(px); vec2 q = fract(px) - .5;
   vec3 c = texelFetch(uCells, id, 0).rgb; vec3 ed = texelFetch(uEdges, id, 0).xyz; vec2 g = (ed.xy - .5) * 2.;
   float s = length(g), edge = smoothstep(.05, .22, s) * ed.z;

@@ -53,7 +53,7 @@ export class Renderer {
     for (let i = 0; i < 2; i++) { gl.enableVertexAttribArray(i + 1); gl.vertexAttribPointer(i + 1, 4, gl.FLOAT, false, 32, i * 16); gl.vertexAttribDivisor(i + 1, 1); }
     gl.bindVertexArray(null);
     this.post = {};
-    for (const [k, vs, fs] of [['copy', G.VS_FULL, G.FS_COPY], ['down', G.VS_FULL, G.FS_DOWN], ['up', G.VS_FULL, G.FS_UP], ['grade', G.VS_FULL, G.FS_GRADE],
+    for (const [k, vs, fs] of [['copy', G.VS_FULL, G.FS_COPY], ['far', G.VS_FULL, G.FS_FAR], ['down', G.VS_FULL, G.FS_DOWN], ['up', G.VS_FULL, G.FS_UP], ['grade', G.VS_FULL, G.FS_GRADE],
       ['cell', G.VS_FULL, G.FS_CELL], ['mark', G.VS_FULL, G.FS_MARK], ['sprite', G.VS_SPRITE, G.FS_SPRITE], ['point', G.VS_POINT, G.FS_SPRITE]]) this.post[k] = this.program(vs, fs);
   }
 
@@ -169,6 +169,7 @@ export class Renderer {
     if (ms) this.target('flat', w, h, this.hdr);
     this.target('back', Math.ceil(w / 3), Math.ceil(h / 3), this.hdr);
     this.mirrorSize = [w >> 1, h >> 1];
+    if (this.targets.far) this.target('far', ...this.mirrorSize, this.hdr, { depth: true });
     if (this.targets.mirror) this.target('mirror', ...this.mirrorSize, this.hdr, { depth: true });
     this.levels = [];
     for (let i = 1, a = w, b = h; i <= 5; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); this.levels.push(this.target('b' + i, a, b, this.hdr)); }
@@ -233,6 +234,7 @@ export class Renderer {
     }
     const calm = function* (r, P) { while (r.bakeStep < 16 && !r.ready(P)) yield 'wait'; yield 'wait'; };
     if (scene.stems.length) yield* calm(this, make({ stem: true, count: scene.stems.length, skin: 'stem' }, this.stemUV, this.stemIX, scene.stemData, STEM).main());
+    if (scene.farStems.length) make({ stem: true, far: true, shadow: false, ao: false, count: scene.farStems.length, skin: 'stem' }, this.stemUV, this.stemIX, scene.farData, STEM);
     yield* calm(this, (U.back = this.program(G.VS_FULL, G.FS_BACK(mod.backdrop))));
     // bounds in full bloom
     let lo = [99, 99, 99], hi = [-99, -99, -99];
@@ -414,10 +416,13 @@ export class Renderer {
     this.set(P, { uFrame: fr, uTime: time, uT: T, uDrift: f.drift, uPanel: f.panel });
     this.full3();
     // 3. the scene
+    const far = U.groups.filter((g) => g.m.far);
+    if (far.length && !this.targets.far) this.target('far', ...this.mirrorSize, this.hdr, { depth: true });
     if (U.mod.meta.mirror !== undefined && !this.targets.mirror) this.target('mirror', ...this.mirrorSize, this.hdr, { depth: true });
-    this.to(S); gl.clear(gl.DEPTH_BUFFER_BIT);
+    const front = () => { this.to(S); gl.clear(gl.DEPTH_BUFFER_BIT);
     P = this.use(this.post.copy); this.bind(3, this.targets.back.tex[0]); this.set(P, { uA: 3 }); this.full3();
-    this.drawSprites(f.motes);
+    this.drawSprites(f.motes); };
+    if (!far.length) front();
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.depthFunc(gl.LEQUAL);
     this.bind(2, sh.tex[0]); gl.bindSampler(2, this.sampCmp);
     this.bind(4, sh.tex[0]); gl.bindSampler(4, this.sampRaw);
@@ -427,11 +432,11 @@ export class Renderer {
       uVP: cam.vp, uT: T, uTime: time, uEye: cam.eye, uKey: key, uKeyCol: p('key', '#fff2e0'),
       uFill: norm(look.fill || [0.7, 0.1, 0.7]), uFillCol: p('fill', '#8fa4d8'), uRim: norm(look.rim || [0.6, 0.5, -0.7]), uRimCol: p('rim', '#ffffff'),
       uSky: mul(c('sky', '#8a90a8'), look.skyPower ?? 1), uGround: mul(c('ground', '#2a2018'), look.skyPower ?? 1), uAoPow: look.ao ?? 1.2,
-      uShadow: 2, uShadowZ: 4, uAO: 5, uMirror: 6, uPix: [1 / S.w, 1 / S.h], uClip: -99, uLightVP: lvp, uShadowP: [1 / n, R * 2.2 / n + 0.004 * R, 2.2 / n + 0.0012, look.soft ?? 0.014],
+      uThin: (look.thin ?? 0) * this.cell / (f.frame.F * f.frame.ph), uShadow: 2, uShadowZ: 4, uAO: 5, uMirror: 6, uPix: [1 / S.w, 1 / S.h], uClip: -99, uLightVP: lvp, uShadowP: [1 / n, R * 2.2 / n + 0.004 * R, 2.2 / n + 0.0012, look.soft ?? 0.014],
     };
     const paint = (g, more) => this.drawGroup(g, this.use(g.main()), { ...common, ...more, uAoAt: [g.aoAt, g.verts, U.ao && g.m.ao !== false ? 1 : 0] });
     const see = (more) => { // solid things first, then glass and gauze from back to front
-      for (const g of U.groups) if (!g.m.glass && !(more && g.m.water)) paint(g, more);
+      for (const g of U.groups) if (!g.m.glass && !g.m.far && !(more && g.m.water)) paint(g, more);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.SRC_ALPHA); gl.depthMask(false);
       for (const g of U.groups) if (g.m.glass && !(more && g.m.water)) {
         if (g.m.glass === 'sheet') { gl.enable(gl.CULL_FACE); for (const f of [gl.FRONT, gl.BACK]) { gl.cullFace(f); paint(g, more); } gl.disable(gl.CULL_FACE); } else if (g.m.water) paint(g, more); else {
@@ -449,6 +454,14 @@ export class Renderer {
       }
       gl.disable(gl.BLEND); gl.depthMask(true);
     };
+    if (far.length) { // distant flowers, blurred into the backdrop
+      const F = this.targets.far, B = this.targets.back;
+      this.to(F); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      for (const g of far) paint(g);
+      gl.disable(gl.DEPTH_TEST); this.to(B); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.SRC_ALPHA);
+      P = this.use(this.post.far); this.bind(3, F.tex[0]); this.set(P, { uA: 3, uFog: look.fog ?? 0.6, uPx: [(look.blur ?? 0.006) * S.h / S.w, look.blur ?? 0.006] }); this.full3(); gl.disable(gl.BLEND);
+      front(); gl.enable(gl.DEPTH_TEST); gl.depthMask(true);
+    }
     if (U.mod.meta.mirror !== undefined) { // what the water sees: the same scene, upside down
       const M = this.targets.mirror, y = U.mod.meta.mirror, v = cam.vp, m = v.slice();
       for (let r = 0; r < 4; r++) { m[4 + r] = -v[4 + r]; m[12 + r] = v[12 + r] + 2 * y * v[4 + r]; }
@@ -492,7 +505,7 @@ export class Renderer {
       this.points(f, flat); return;
     }
     P = this.use(this.post.mark); this.bind(5, this.targets.cells.tex[0]); this.bind(6, this.targets.cells.tex[1]);
-    this.set(P, { uA: 3, uCells: 5, uEdges: 6, uGrid: [this.cols, this.rows], uCell: this.cell, uTime: time, uScan: look.scan ?? 0, uStrength: (look.cells ?? 1) * (this.cell < 5 ? 0.72 : 1) });
+    this.set(P, { uA: 3, uCells: 5, uEdges: 6, uGrid: [this.cols, this.rows], uCell: this.cell, uTime: time, uScan: look.scan ?? 0, uPrint: look.print ? f.panel : 0, uPaper: f.paper || [0.5, 0.5, 0.44, 0.44], uStrength: (look.cells ?? 1) * (this.cell < 5 ? 0.72 : 1) });
     this.full3();
     this.points(f, flat);
   }

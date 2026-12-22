@@ -77,16 +77,17 @@ export class Builder {
     this.rnd = rng(seed);
     this.lite = lite; // phones: coarser grids
     this.meshes = [];
-    this.stems = [];
+    this.stems = []; this.farStems = [];
     this.bones = [{ kind: 'root', pos: [0, 0, 0], rot: ID, scale: 1 }];
     this.root = 0;
     this.fallers = null;
   }
 
   // a surface: at(u 0..1, v -1..1, open 0..1, kind)
-  mesh({ at, nu = 16, nv = 9, keys = 5, kinds = 1, skin = 'petal', closed = false, shadow = true, ao = true, glass = false, water = false, frame = true }) {
+  mesh({ at, nu = 16, nv = 9, keys = 5, kinds = 1, skin = 'petal', closed = false, shadow = true, ao = true, glass = false, water = false, frame = true, far = false }) {
     if (this.lite) { nu = Math.max(4, Math.round(nu * 0.8)); nv = Math.max(4, Math.round(nv * 0.8)); }
-    const m = { at, nu, nv, keys, kinds, skin, closed, shadow, ao, glass, water, frame, list: [], ...grid(nu, nv) };
+    if (far) shadow = ao = frame = false; // far: softly out of focus, behind everything
+    const m = { at, nu, nv, keys, kinds, skin, closed, shadow, ao, glass, water, frame, far, list: [], ...grid(nu, nv) };
     this.meshes.push(m);
     return m;
   }
@@ -105,7 +106,7 @@ export class Builder {
 
   // a stem from the cut end, through the tie, to a head that faces `dir`.
   // Returns the bone that carries the head: it rides the growing tip and sways.
-  stem({ from, tie, to, dir = [0, 1, 0], r = 0.02, r1 = r * 0.8, grow = [0, 1], hold = 0.35, sway = 1, size = 1, spin = 0, bud = [grow[0] + 0.15, grow[1] + 0.1], color = '#4f7a2c', tip = color, tieAt = 0.3, budSize = 0.35 }) {
+  stem({ from, tie, to, dir = [0, 1, 0], r = 0.02, r1 = r * 0.8, grow = [0, 1], hold = 0.35, sway = 1, size = 1, spin = 0, bud = [grow[0] + 0.15, grow[1] + 0.1], color = '#4f7a2c', tip = color, tieAt = 0.3, budSize = 0.35, far = false }) {
     dir = norm(dir);
     const L = len(sub(to, tie || from));
     const p3 = to, p2 = mad(to, dir, -hold * L), p0 = from;
@@ -117,13 +118,13 @@ export class Builder {
     const p = [p0, p1, p2, p3];
     const swayBone = this.bones.push({ kind: 'sway', pos: to, sway, seed: this.rnd() * 100, rot: ID, scale: 1 }) - 1;
     const head = this.bones.push({ kind: 'head', p, dir, spin, swayBone, grow, bud, budSize, size, seed: this.rnd() * 100 }) - 1;
-    this.stems.push({ p, r, r1, grow, color, tip, b0: 0, b1: swayBone, seed: this.rnd() });
+    (far ? this.farStems : this.stems).push({ p, r, r1, grow, color, tip, b0: 0, b1: swayBone, seed: this.rnd() });
     return head;
   }
 
   // a free curve (twig, filament, sprig) attached to a bone
-  thread({ p, bone = 0, tipBone = bone, r = 0.006, r1 = r, grow = [1, 2], color = '#c9c08a', tip = color }) {
-    this.stems.push({ p, r, r1, grow, color, tip, b0: bone, b1: tipBone, seed: this.rnd() });
+  thread({ p, bone = 0, tipBone = bone, r = 0.006, r1 = r, grow = [1, 2], color = '#c9c08a', tip = color, far = false }) {
+    (far ? this.farStems : this.stems).push({ p, r, r1, grow, color, tip, b0: bone, b1: tipBone, seed: this.rnd() });
   }
 
   // petals of the same mesh tumbling through the air
@@ -148,13 +149,11 @@ export class Builder {
       yield;
     }
     for (const m of this.meshes) if (m.share) { m.data = m.share.data; m.texW = m.share.texW; m.texH = m.share.texH; }
-    const s = new Float32Array(this.stems.length * STEM);
-    this.stems.forEach((t, i) => {
+    [this.stemData, this.farData] = [this.stems, this.farStems].map((list) => { const s = new Float32Array(list.length * STEM); list.forEach((t, i) => {
       s.set([...t.p.flat(), t.r, t.r1, t.grow[0], t.grow[1], ...linear(t.color), t.b0, ...linear(t.tip), t.b1], i * STEM);
-    });
-    this.stemData = s;
+    }); return s; });
     this.boneData = new Float32Array(this.bones.length * 8);
-    this.tris = this.meshes.reduce((n, m) => n + (m.index.length / 3) * m.count, 0) + this.stems.length * 8 * 18 * 2;
+    this.tris = this.meshes.reduce((n, m) => n + (m.index.length / 3) * m.count, 0) + (this.stems.length + this.farStems.length) * 8 * 18 * 2;
     return this;
   }
 
