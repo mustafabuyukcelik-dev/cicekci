@@ -1,102 +1,153 @@
-// Pink tulip bouquet in kraft paper, tied with a satin bow.
-// Every petal is a parametric cup: f(u, v, open) -> [x, y, z].
-import {
-  TAU, PI, mix, smooth, hex, mixc, shade, rotate, orient, dome,
-  material, stemPath, paperWrap, bow, leaf,
-} from '../engine/kit.js';
+// Pembe Lale Buketi — eleven rose tulips in two layers of kraft paper
+import { PI, sin, cos, abs, exp, pow, sqrt, mix, smooth, bump, curve, wave, hash, mad, norm, rgb } from '../render/math.js';
+import { bow, blade, leaf, satin, breath, breathSkin } from '../render/parts.js';
 
-const DEEP = hex('#c43c5c');
-const PINK = hex('#f27b90');
-const BLUSH = hex('#ffc4cc');
-const STEM = hex('#4a7a3c');
+// ── grow: stems cross at the tie, leaves rise between them ──
+// [x, y, z, size, openness, lean x, lean z]   (the tie is at the origin)
+const HEADS = [
+  [-0.12, 1.98, -0.42, 1.0, 0.3, -0.05, -0.1], [-0.52, 1.84, -0.3, 0.96, 0.42, -0.3, 0.05],
+  [0.47, 1.88, -0.34, 0.98, 0.25, 0.22, -0.1], [0.15, 1.72, -0.12, 0.9, 0.5, 0.12, 0.2],
+  [-0.24, 1.6, 0.1, 1.02, 0.34, -0.12, 0.3], [0.66, 1.52, -0.02, 0.94, 0.6, 0.55, 0.15],
+  [-0.72, 1.4, 0.0, 0.94, 0.28, -0.6, 0.2], [0.22, 1.34, 0.3, 1.06, 0.62, 0.1, 0.42],
+  [-0.44, 1.2, 0.3, 1.02, 0.4, -0.32, 0.42], [0.58, 1.16, 0.3, 1.04, 0.36, 0.38, 0.45],
+  [-0.06, 0.98, 0.48, 1.12, 0.74, -0.08, 0.6],
+];
 
-// ── grow: stems, leaves, paper ──
 export function build(b) {
-  const heads = dome(13, { radius: 0.56, height: 0.36, top: 0.55, tilt: 0.34, face: 0.35, seed: 4 });
+  const outer = b.mesh({ at: petal, nu: 22, nv: 13, kinds: 6, skin: 'petal' });
+  const heart = b.mesh({ at: pistil, nu: 8, nv: 9, keys: 2, skin: 'pistil', closed: true });
 
-  for (const h of heads) {
-    const path = stemPath(h.pos, h.dir, { seed: h.seed, tie: -0.58 });
-    b.tube(path, {
-      r: (t) => 0.012 - t * 0.003,
-      from: 0, to: 0.7 + h.f * 0.2,
-      color: (t) => shade(STEM, 0.55 + 0.6 * t),
-    });
-  }
-
-  // blade leaves peeking between the cups
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * TAU + 0.4;
-    const base = [Math.cos(a) * 0.18, 0.0, Math.sin(a) * 0.12];
-    const dir = [Math.cos(a) * 0.9, 1.1, Math.sin(a) * 0.6];
-    leaf(b, base, dir, {
-      length: 0.42, width: 0.05, bend: 1.1, spin: a,
-      color: hex('#2f6634'), from: 0.35 + i * 0.03, to: 0.9,
-    });
-  }
-
-  paperWrap(b, {
-    bottom: -0.68, top: 0.28, r0: 0.08, r1: 0.7, pleats: 6, frontTop: -0.18,
-    color: hex('#b99a72'), from: 0.45, to: 1, lines: 60,
-    mat: material({ spec: 0.05, rim: 0.12 }),
+  HEADS.forEach(([x, y, z, size, open, lx, lz], i) => {
+    const dir = norm([lx, 1, lz]), base = mad([x, y, z], dir, -0.27 * size);
+    const a = i * 2.4, tie = [cos(a) * 0.07, 0, sin(a) * 0.05];
+    const bone = b.stem({ from: [-x * 0.22, -0.6, -z * 0.2], tie, to: base, dir, size, spin: i * 1.9, r: 0.03, r1: 0.024,
+      grow: [0.02 * i, 0.85 + 0.01 * i], sway: 0.7, color: '#5b8a34', tip: '#8fae58' });
+    const start = 1 + 0.045 * i;
+    for (let k = 0; k < 6; k++) // three outer petals, three inner ones between them
+      b.put(outer, { bone, turn: (k * 2 * PI) / 3 + (k > 2 ? PI / 3 : 0) + b.rnd.sym(0.07), kind: k, open: open * b.rnd.range(0.8, 1.2),
+        from: start + 0.04 * k, to: start + 0.7 + 0.04 * k, curl: b.rnd.sym(0.05), width: b.rnd.range(0.96, 1.05), tint: b.rnd() });
+    b.put(heart, { bone, scale: 0.9, from: start, to: start + 0.5 });
   });
 
-  // ── bloom: petals open, bow is tied ──
-  heads.forEach((h, i) => tulip(b, h, 1.0 + (i / heads.length) * 0.35));
-
-  bow(b, {
-    at: [0, -0.62, 0.22], size: 0.3, width: 0.1,
-    color: hex('#eea0ab'), from: 1.15, to: 1.6,
-    mat: material({ spec: 0.45, shin: 30, rim: 0.3 }),
-  });
-}
-
-function tulip(b, h, delay) {
-  const F = orient(h.pos, h.dir, h.spin);
-  const silk = material({ spec: 0.35, shin: 20, rim: 0.4, wrap: 0.25 });
-  for (let p = 0; p < 6; p++) {
-    const outer = p < 3;
-    const theta = (p % 3) * (TAU / 3) + (outer ? 0 : PI / 3);
-    b.surface((u, v, open) => F(petal(u, v, open, theta, outer)), {
-      from: delay, to: delay + 0.15, open: [delay + 0.05, delay + 0.55],
-      mat: silk, phase: h.i,
-      color: (u, v) => petalColor(u, v, outer),
-    });
+  const leaves = b.mesh({ at: blade({ wide: 0.15, lean: 0.16, curl: 0.22, fold: 0.5 }), nu: 20, nv: 7, keys: 4, kinds: 3, skin: 'leaf' });
+  for (let i = 0; i < 15; i++) {
+    const a = i * 2.4 + 0.3, front = sin(a) > -0.2;
+    b.put(leaves, { pos: [cos(a) * 0.08, 0.02, sin(a) * 0.08], turn: -a, tilt: b.rnd.range(0.05, 0.3), scale: b.rnd.range(0.9, front ? 1.15 : 1.6), kind: i % 3,
+      appear: [0.25 + i * 0.03, 0.9 + i * 0.02], from: 0.5, to: 1.5, open: b.rnd.range(0.5, 1), tint: b.rnd() });
   }
+  breath(b, [[-0.5, 2.14, -0.2], [0.18, 2.24, -0.3], [0.66, 2.02, -0.2], [-0.76, 1.72, 0.0], [-0.3, 1.88, 0.0], [0.4, 1.66, 0.22], [-0.06, 1.42, 0.42], [0.88, 1.68, 0.02], [0.28, 0.98, 0.55], [-0.62, 1.02, 0.42]]
+    .map((to) => ({ from: [0, 0.05, 0], to, n: 8, r: 0.12 })));
+
+  const paper = b.mesh({ at: wrap, nu: 28, nv: 72, keys: 4, kinds: 3, skin: 'kraft' });
+  b.put(paper, { kind: 0, from: 0.95, to: 1.6, appear: [0.9, 1.2] });
+  b.put(paper, { kind: 1, from: 1.05, to: 1.7, appear: [1.0, 1.3] });
+  b.put(paper, { kind: 2, from: 1.15, to: 1.8, appear: [1.1, 1.4] });
+  b.put(b.mesh({ at: skirt, nu: 16, nv: 84, keys: 3, skin: 'kraft', closed: true }), { from: 1.1, to: 1.75, appear: [1.05, 1.35] });
+  bow(b, { pos: [0, 0.0, 0.2], size: 0.66, when: [1.4, 1.9] });
+  b.fall(outer, { count: 16, scale: 0.26, kinds: 6 });
 }
 
-// one cupped petal; `open` tips it outward around its base
-function petal(u, v, open, theta, outer) {
-  const H = outer ? 0.26 : 0.24;
-  const R = 0.105;
-  const bulge = Math.sin(PI * (0.16 + 0.72 * u));
-  const pinch = 1 - 0.22 * u ** 3 * (1 - open);
-  const rho = R * (0.3 + 0.7 * bulge) * pinch * (outer ? 1.04 : 0.96);
-  const span = (outer ? 1.3 : 1.15) * (1 - 0.6 * u ** 4);
-  const a = theta + (v - 0.5) * span;
-  let p = [Math.cos(a) * rho, u * H, Math.sin(a) * rho];
-  const axis = [-Math.sin(theta), 0, Math.cos(theta)];
-  p = rotate(p, axis, -open * (0.18 + 0.45 * u) * (outer ? 1 : 0.7));
-  return p;
+// ── bloom: one petal of an egg-shaped cup ──
+// u runs from the stem to the tip, v from edge to edge, open 0 = bud .. 1 = open
+const RADIUS = [curve([0, 0.05], [0.08, 0.55], [0.25, 0.93], [0.45, 1], [0.72, 0.88], [0.9, 0.66], [1, 0.46]),
+  curve([0, 0.05], [0.08, 0.55], [0.25, 0.96], [0.5, 1.1], [0.78, 1.07], [0.92, 0.98], [1, 0.9])];
+const HEIGHT = curve([0, 0], [0.08, 0.02], [0.25, 0.15], [0.5, 0.44], [0.8, 0.82], [1, 1]);
+const WIDTH = curve([0, 0.5], [0.15, 0.95], [0.42, 1.12], [0.7, 1.1], [1, 1.15]); // half angle, radians
+
+function petal(u, v, open, k) {
+  const inner = k > 2, s = 1 - (1 - u) ** 1.6; // more vertices near the tip
+  const q = max0(s - 0.4) / 0.6, tip = 0.86 * sqrt(1 - pow(q, 2.6)) + 0.14 * (1 - q); // broad, then softly pointed
+  const a = v * WIDTH(s) * tip * (inner ? 0.94 : 1);
+  let r = 0.245 * mix(RADIUS[0](s), RADIUS[1](s), open) * (inner ? 0.88 : 1);
+  r *= 1 + 0.05 * v * v * (inner ? 0.4 : 1) * smooth(0.1, 0.5, s); // edges stand off the petal below
+  r -= 0.012 * exp(-((v / 0.16) ** 2)) * sin(PI * s) ** 0.7; // the crease down the middle
+  r += (0.01 * wave(v * 2.2 + 7, k) + 0.012 * wave(v * 4 + s * 3, k + 9)) * s ** 3; // uneven rim
+  const lean = 0.05 * open * smooth(0.6, 1, s) * (hash(k, 1) - 0.2);
+  const h = 0.56 * HEIGHT(s) * (inner ? 1.02 : 1) * (0.97 + 0.06 * hash(k, 2)) - 0.02 * v * v * s * s;
+  return [(r + lean) * cos(a), h, (r + lean) * sin(a)];
 }
 
-function petalColor(u, v, outer) {
-  const edge = Math.abs(v - 0.5) * 2;
-  let c = mixc(DEEP, PINK, smooth(0, 0.55, u));
-  c = mixc(c, BLUSH, smooth(0.6, 1, u) * 0.6 + edge ** 3 * 0.35);
-  const vein = 0.9 + 0.1 * Math.sin(v * 38 + u * 3);
-  const rim = 1 - 0.45 * edge ** 5; // darker seam where petals overlap
-  const throat = 0.75 + 0.25 * smooth(0, 0.35, u);
-  return shade(c, vein * rim * throat * (outer ? 1.1 : 0.9));
+function pistil(u, v) {
+  const a = v * PI, r = 0.03 * sqrt(1 - (2 * u - 1) ** 4) * (1 + 0.12 * cos(3 * a));
+  return [r * cos(a), 0.03 + 0.2 * u, r * sin(a)];
 }
 
-// ── idle: light, drifting petals, sparkles ──
+// kraft paper: tall behind the flowers, a deep V in front, the rim folded over
+const RIM = [curve([0, 1.62], [0.24, 1.74], [0.34, 1.86], [0.43, 1.66], [0.62, 1.28], [0.84, 0.76], [0.96, 0.52], [1.06, 0.5]),
+  curve([0, 1.4], [0.26, 1.58], [0.35, 1.68], [0.44, 1.48], [0.62, 1.1], [0.84, 0.62], [0.96, 0.4], [1.06, 0.38]),
+  curve([0, 1.2], [0.28, 1.42], [0.36, 1.5], [0.46, 1.28], [0.62, 0.94], [0.84, 0.48], [0.96, 0.28], [1.06, 0.26])];
+function wrap(u, v, open, k) {
+  const t = abs(v) * 1.05, a = v * PI * 1.05, rim = RIM[k](t);
+  const up = min1(u / 0.86), over = smooth(0.86, 1, u), fold = max0(u - 0.86) / 0.14;
+  let y = rim * up - (0.09 + 0.07 * rim) * fold;
+  const cone = 0.12 + 0.6 * pow(max0(y), 0.88) + 0.04 * k;
+  const pleat = 0.03 * abs(sin(a * 4.5 + k)) * exp(-y * 1.1) + 0.022 * sin(a * 3 + k * 2) * up * up + 0.01 * wave(a * 4, k) * up;
+  const r = (cone + pleat + 0.045 * sin(min1(fold * 1.4) * PI * 0.5) + (v > 0 ? 0.02 : 0) * smooth(0.8, 1, t)) * mix(1.6, 1, open);
+  return [r * sin(a) * 1.02, y * mix(0.5, 1, open) - 0.02, -r * cos(a) * 0.78];
+}
+function skirt(u, v, open) {
+  const a = v * PI, pleat = cos(a * 11 + 0.6 * sin(a * 2));
+  const r = (0.12 + 0.26 * pow(u, 0.7) + 0.028 * pleat * smooth(0, 0.35, u) + 0.02 * sin(a * 3) * u) * mix(0.5, 1, open);
+  return [r * cos(a), -u * 0.62 * mix(0.4, 1, open) - 0.025 * sin(a * 5) * u, r * sin(a) * 0.85];
+}
+const min1 = (x) => (x > 1 ? 1 : x), max0 = (x) => (x < 0 ? 0 : x);
+
+export const skins = {
+  petal: /* glsl */ `
+float relief(vec2 uv, float seed){
+  float s = noise(vec2(uv.y * 15. + seed * 40., uv.x * 1.6)) + .35 * noise(vec2(uv.y * 38. + seed * 90., uv.x * 2.));
+  return .0032 * s * smoothstep(0., .25, uv.x);
+}
+void skin(inout Surf s){
+  float u = s.uv.x, v = s.uv.y, n = s.seed * 40.;
+  float streak = noise(vec2(v * 16. + n, u * 1.6)) * .6 + noise(vec2(v * 42. + n, u * 2.4)) * .4;
+  // cream comes in from the rim and the tip, in feathers along the veins
+  float rim = smoothstep(.42, 1.02, abs(v) + .3 * (streak - .5) + .1 * u) * smoothstep(.12, .5, u);
+  float tip = smoothstep(.62, 1.02, u + .26 * (streak - .5) - .06 * cos(v * 3.));
+  float cream = clamp(rim + tip, 0., 1.);
+  vec3 rose = mix(${rgb('#d8324f')}, ${rgb('#ee6a80')}, .55 * streak + .3 * s.tint);
+  rose = mix(rose, ${rgb('#c22446')}, smoothstep(.55, .1, u) * .6);
+  vec3 c = mix(rose, ${rgb('#f7cfc4')}, cream * .82);
+  c = mix(c, ${rgb('#e9d9a0')}, smoothstep(.1, .0, u) * .6);
+  if (s.side < 0.) c = mix(c, ${rgb('#b02848')}, .45);          // deeper inside the cup
+  s.col = c * (.9 + .16 * streak);
+  s.trans = mix(c, ${rgb('#ff5a50')}, .5) * .55;
+  s.rough = .5; s.spec = .75; s.sheen = .8; s.wrap = .28; s.rim = .7;
+}`,
+  pistil: `void skin(inout Surf s){ s.col = ${rgb('#b9b25a')}; s.trans = s.col * .3; }`,
+  leaf: leaf('#2f5a26', '#6d9a48', '#a9c47a'),
+  ribbon: satin('#e8798c', '#a83a54'),
+  breath: breathSkin(),
+  kraft: /* glsl */ `
+float relief(vec2 uv, float seed){ vec2 p = uv * vec2(9., 14.) + seed * 9.; return .006 * abs(noise(p) - .5) + .004 * abs(noise(p * 2.3 + 4.) - .5) + .0012 * noise(uv * vec2(160., 60.)); }
+void skin(inout Surf s){
+  float fibre = noise(s.uv * vec2(220., 70.)) * .5 + noise(s.uv * vec2(40., 260.)) * .5;
+  s.col = mix(${rgb('#8d7253')}, ${rgb('#bfa27e')}, .3 + .7 * fibre);
+  s.col = mix(s.col, ${rgb('#e6c99c')}, .5 * smoothstep(.985, 1., s.uv.x));
+  s.trans = ${rgb('#c98a4a')} * .25; s.rough = .8; s.spec = .25; s.wrap = .15; s.rim = .5;
+}`,
+};
+
+export const backdrop = /* glsl */ `
+vec3 backdrop(vec2 p, vec2 uv){ // a dark room with warm light falling in from the upper left
+  vec3 c = mix(${rgb('#160d08')}, ${rgb('#070403')}, smoothstep(-.2, 1.6, length(p * vec2(.8, .7) - vec2(-.5, .5))));
+  vec2 q = p - vec2(-2.6 + uDrift * .3, 2.4); float a = atan(q.y, q.x), d = length(q);
+  float ray = noise(vec2(a * 9., uTime * .05)) * .6 + noise(vec2(a * 21. + 3., uTime * .08)) * .4;
+  c += ${rgb('#c98a4c')} * .16 * smoothstep(.35, .85, ray) * exp(-d * .42) * smoothstep(.2, 1.2, d);
+  c += ${rgb('#8a5a34')} * .05 * exp(-dot(p - vec2(uDrift * .2, .25), p - vec2(uDrift * .2, .25)) * 1.4);
+  return c;
+}`;
+
+// ── idle: warm light, drifting petals ──
 export const meta = {
   id: 'tulips',
   title: 'Pembe Lale Buketi',
   caption: 'kraft kâğıda sarılmış pembe laleler — tamamen kodla çizildi',
-  frame: { w: 2.1, h: 2.55, y: -0.25 },
-  light: [-0.6, 0.8, 0.55],
-  bg: { top: '#2a1a10', bottom: '#060403', rays: 0.9, rayColor: '#ffc27a' },
-  fall: { kind: 'petal', color: '#f08a9c', count: 22, size: 0.03 },
-  sparkle: 0.3,
+  pitch: 0.16,
+  look: {
+    key: [-0.62, 0.72, 0.55], keyColor: '#ffe2bd', keyPower: 1.75, fill: [0.8, 0.0, 0.6], fillColor: '#8a6a78', fillPower: 0.35,
+    rim: [0.7, 0.4, -0.6], rimColor: '#ffd2a8', rimPower: 0.8, sky: '#8c7c78', ground: '#3a2418', skyPower: 1.0, exposure: 0.92, bloom: 0.035, glowFrom: 0.9,
+  },
+  motes: { count: 26, color: '#e8b070', size: [1.5, 5], rise: 0.012 },
+  glints: 2.2,
 };

@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>lab</title><style>html,body{margin:0;height:100%;background:#000;overflow:hidden}canvas{width:100vw;height:100vh;display:block}</style><canvas id="c"></canvas>
+<script type="module">
+// workshop page for the shooting tool: one flower, fixed time and camera
+import { Show, TIME } from '/src/render/show.js';
+const q = new URLSearchParams(location.search), id = q.get('f') || 'tulips';
+const mod = await import(`/src/flowers/${id}.js`);
+const s = window.show = new Show(document.getElementById('c'), [mod], { raw: q.has('raw'), lite: q.has('lite') });
+s.auto = false; s.fixed = true;
+s.resize(innerWidth, innerHeight, [0.02, 0.03, 0.98, 0.97], 2);
+s.select(0);
+window.shot = (T, yaw) => { s.mix = 1; s.time = 3; s.lost = false; s.elapsed = T < 1 ? T * TIME.grow : T < 2 ? TIME.grow + (T - 1) * TIME.bloom : TIME.grow + TIME.bloom + (T - 2) * TIME.idle; s.draw({ T, yaw }); s.r.gl.finish(); };
+(async () => { const t = performance.now(); while (!s.U) { s.work(1e9); if (s.has(0)) s.go(0); await new Promise((r) => setTimeout(r, 5)); } window.prep = performance.now() - t; window.isReady = true; })();
+</script>
