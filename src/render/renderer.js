@@ -180,6 +180,18 @@ export class Renderer {
   to(T) { const gl = this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER, T ? T.fb : null); if (T) gl.viewport(0, 0, T.w, T.h); else gl.viewport(0, 0, this.canvas.width, this.canvas.height); }
 
   // ---------------- scene upload (one mesh per step, so it can be spread out) ----------------
+  material(mod, name, stem) {
+    const q = this.q, skin = mod.skins?.[name] ?? this.library[name], def = stem ? '#define STEM\n' : '';
+    if (!skin) throw new Error('skin yok: ' + name);
+    const d = `${def}${mod.meta.mirror !== undefined ? '#define CLIP\n' : ''}#define TAPS ${q.taps}\n${q.soft ? '#define SOFT\n' : ''}${/float relief\s*\(/.test(skin) ? '#define RELIEF\n' : ''}`;
+    return this.program(G.VS_MAIN(def), G.FS_MAIN(d, skin.replace(/void skin\s*\(/, `void skin_${name}(`), name));
+  }
+  // everything a flower needs from the shader compiler, one program at a time
+  *warm(mod) {
+    for (const name of new Set([...Object.keys(mod.skins), 'stem'])) yield this.material(mod, name, name === 'stem');
+    yield this.program(G.VS_FULL, G.FS_BACK(mod.backdrop));
+  }
+
   *upload(scene, mod) {
     const gl = this.gl, U = { groups: [], scene, mod, own: [] };
     let at = 0;
@@ -200,17 +212,11 @@ export class Renderer {
       if (m.ao !== false) at += verts * m.count;
       g.depth = this.program(G.VS_DEPTH(defs(m)), G.FS_DEPTH);
       g.bakeP = this.program(G.VS_BAKE(defs(m)), G.FS_BAKE);
-      g.main = () => {
-        const q = this.q, skin = mod.skins?.[m.skin] ?? G2[m.skin];
-        if (!skin) throw new Error('skin yok: ' + m.skin);
-        const d = `${defs(m)}${mod.meta.mirror !== undefined ? '#define CLIP\n' : ''}#define TAPS ${q.taps}\n${q.soft ? '#define SOFT\n' : ''}${/float relief\s*\(/.test(skin) ? '#define RELIEF\n' : ''}`;
-        return this.program(G.VS_MAIN(defs(m)), G.FS_MAIN(d, skin.replace(/void skin\s*\(/, `void skin_${m.skin}(`), m.skin));
-      };
+      g.main = () => this.material(mod, m.skin, m.stem);
       g.main();
       U.groups.push(g); U.own.push([vao, ib]);
       return g;
     };
-    const G2 = this.library;
     const shared = new Map();
     for (const m of scene.meshes) {
       if (!m.count) continue;
@@ -221,12 +227,13 @@ export class Renderer {
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32UI, m.texW, m.texH, 0, gl.RGBA_INTEGER, gl.UNSIGNED_INT, m.data);
         shared.set(m, g.vt); U.own.push([null, null, g.vt]);
       }
-      // hand the driver one material per frame; when nobody is waiting, let it finish each one first
-      while (this.bakeStep === 1 && !this.ready(g.main())) yield 'wait';
+      // hand the driver one material at a time: several at once make the picture stall
+      while (this.bakeStep < 16 && !this.ready(g.main())) yield 'wait';
       yield 'wait';
     }
-    if (scene.stems.length) make({ stem: true, count: scene.stems.length, skin: 'stem' }, this.stemUV, this.stemIX, scene.stemData, STEM);
-    U.back = this.program(G.VS_FULL, G.FS_BACK(mod.backdrop));
+    const calm = function* (r, P) { while (r.bakeStep < 16 && !r.ready(P)) yield 'wait'; yield 'wait'; };
+    if (scene.stems.length) yield* calm(this, make({ stem: true, count: scene.stems.length, skin: 'stem' }, this.stemUV, this.stemIX, scene.stemData, STEM).main());
+    yield* calm(this, (U.back = this.program(G.VS_FULL, G.FS_BACK(mod.backdrop))));
     // bounds in full bloom
     let lo = [99, 99, 99], hi = [-99, -99, -99];
     U.points = [];

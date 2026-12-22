@@ -30,7 +30,7 @@ export class Show {
     });
   }
   start() {
-    const r = (this.r = new Renderer(this.canvas));
+    const r = (this.r = new Renderer(this.canvas)); this.warming = this.last = undefined;
     r.library = library;
     Object.assign(r.q, LEVELS[this.level], this.lite ? { taps: 8, soft: false } : {});
   }
@@ -68,6 +68,13 @@ export class Show {
       }
       if (performance.now() >= end) return;
     }
+  }
+  // compile the shaders of all other flowers in quiet moments, so a tap finds them ready
+  warm() {
+    const { r } = this;
+    if (this.jobs.size || (this.last && !r.ready(this.last))) return;
+    this.warming ??= (function* (near) { for (const f of near) if (f.skins) yield* r.warm(f); })([...this.flowers.slice(this.index), ...this.flowers.slice(0, this.index)]);
+    this.last = this.warming.next().value;
   }
   has(i) { return !this.isNew(i) || (this.built.has(i) && this.built.get(i).ready()); }
 
@@ -113,6 +120,7 @@ export class Show {
     if (this.mix < 1) this.mix = Math.min(1, this.mix + dt / TIME.change);
     // nothing else to do: have the flower on the other side ready as well
     if (!this.jobs.size && !this.still && this.elapsed > 4) this.prepare(this.index - 1);
+    if (!this.still && this.waiting === undefined && this.elapsed > 1) this.warm();
     this.adapt(real);
   }
 
