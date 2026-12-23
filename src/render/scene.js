@@ -4,7 +4,7 @@
 //   b.stem({ from, tie, to, dir, ... })         a stem; returns the bone that carries its head
 //   b.put(mesh, { bone, turn, ... })            one instance of a mesh
 // The result is plain typed arrays; renderer.js uploads them.
-import { max, clamp, mix, add, sub, mul, mad, norm, qMul, qUp, qRot, bezier, bezierDir, rng, linear, smooth, len } from './math.js';
+import { max, clamp, mix, add, sub, mul, mad, norm, qMul, qUp, qRot, bezier, bezierDir, rng, hash, linear, smooth, len } from './math.js';
 
 const ID = [0, 0, 0, 1];
 export const INST = 24; // floats per instance
@@ -189,7 +189,7 @@ export class Builder {
         const up = smooth(b.bud[0], b.bud[1], T), full = smooth(1, 1.75, T);
         scale = b.size * mix(b.budSize * up, 1, full) * (still ? 1 : 1 + 0.006 * Math.sin(time * 1.1 + s));
       } else if (b.kind === 'fall' && frame) {
-        const f = this.fallers, r = (k) => { const x = Math.sin(b.i * 91.7 + k * 47.3) * 9341.7; return x - Math.floor(x); };
+        const f = this.fallers, r = f.flat ? (k) => hash(b.i + 1, k * 7 + 2) : (k) => { const x = Math.sin(b.i * 91.7 + k * 47.3) * 9341.7; return x - Math.floor(x); };
         const speed = mix(0.1, 0.2, r(1)), span = frame.h;
         const y = frame.y + span / 2 - ((r(2) * span + time * speed) % span);
         let z = mix(-1.6, 1.3, r(3));

@@ -180,7 +180,7 @@ export class Show {
   adapt(dt) {
     if (this.fixed || this.age < 1.5 || dt > 0.25) return;
     this.avg = mix(this.avg ?? 0.016, dt, 0.04);
-    this.slow = this.avg > 0.0205 ? this.slow + dt : Math.max(0, this.slow - dt * 2);
+    this.slow = this.avg > 0.0188 ? this.slow + dt : Math.max(0, this.slow - dt * 2);
     if (this.slow > 1.2 && this.level < LEVELS.length - 1) {
       this.level++; this.slow = 0; this.avg = 0.016;
       Object.assign(this.r.q, LEVELS[this.level]);

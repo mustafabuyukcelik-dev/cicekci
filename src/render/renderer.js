@@ -473,7 +473,9 @@ export class Renderer {
       see({ uVP: m, uClip: y });
       gl.frontFace(gl.CCW); this.to(S); this.bind(6, M.tex[0]);
     }
-    see();
+    // under the code panel only the backdrop shows
+    if (f.panel < 1) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, Math.ceil(f.panel * S.w), S.h); }
+    see(); gl.disable(gl.SCISSOR_TEST);
     gl.bindSampler(2, null); gl.bindSampler(4, null);
     gl.disable(gl.DEPTH_TEST);
     this.drawSprites(f.glints);

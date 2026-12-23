@@ -125,6 +125,7 @@ const vec2 DISC[12] = vec2[12](vec2(-.326,-.406), vec2(-.840,-.074), vec2(-.696,
   vec2(.519,.767), vec2(.185,-.893), vec2(.507,.064), vec2(.896,.412), vec2(-.322,-.933), vec2(-.792,-.598));
 float shadowAt(vec3 P){
   vec3 s = (uLightVP * vec4(P, 1.)).xyz * .5 + .5;
+  if (max(abs(s.x - .5), abs(s.y - .5)) > .5) return 1.; // beyond the map everything is lit
   float a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * 6.2832;
   mat2 R = mat2(cos(a), sin(a), -sin(a), cos(a));
   float rad = uShadowP.z;
