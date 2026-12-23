@@ -228,7 +228,8 @@ export class Renderer {
     const shared = new Map();
     for (const m of scene.meshes) {
       if (!m.count) continue;
-      const g = make(m, this.buffer(m.uv), this.buffer(m.index, gl.ELEMENT_ARRAY_BUFFER), m.inst, INST);
+      const uv = this.buffer(m.uv), ix = this.buffer(m.index, gl.ELEMENT_ARRAY_BUFFER), g = make(m, uv, ix, m.inst, INST);
+      U.own.push([null, uv], [null, ix]);
       if (m.share) g.vt = shared.get(m.share);
       else {
         g.vt = this.tex(gl.NEAREST);

@@ -14,7 +14,7 @@ await p.addInitScript(() => { // count every object that is created and deleted
 await p.goto('http://localhost:5173/?debug');
 await p.waitForFunction(() => window.__show?.index >= 0, null, { timeout: 15000 });
 const seen = [];
-await p.evaluate(() => { const s = window.__show; s.fixed = true; const f = s.frame.bind(s); s.frame = (dt) => { if (s.waiting === undefined && s.elapsed > 1.2 && s.elapsed < 21) s.elapsed += 0.22; f(dt); }; });
+await p.evaluate(() => { const s = window.__show; s.fixed = true; const f = s.frame.bind(s); s.frame = (dt) => { if (s.waiting === undefined && s.elapsed > 1.2 && s.elapsed < 21) s.elapsed += 0.35; f(dt); }; });
 for (let i = 1; i <= 24; i++) {
   await p.waitForFunction((k) => window.__show.index === k && window.__show.mix > 0.5, i % 12, { timeout: 30000 });
   if (i % 12 === 0 || i % 12 === 6) seen.push(await p.evaluate((i) => { gc(); return { geçiş: i, ...window.__gpu, bufferMB: +window.__gpu.bufferMB.toFixed(1), heapMB: Math.round(performance.memory.usedJSHeapSize / 1e6), hazır: window.__show.built.size }; }, i));
