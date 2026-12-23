@@ -244,7 +244,7 @@ export class Renderer {
     if (scene.farStems.length) make({ stem: true, far: true, shadow: false, ao: false, count: scene.farStems.length, skin: 'stem' }, this.farTube[0], this.farTube[1], scene.farData, STEM);
     yield* calm(this, (U.back = this.program(G.VS_FULL, G.FS_BACK(mod.backdrop))));
     if (scene.text) { // the sheet with all the words
-      U.sheet = this.tex(gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      U.sheet = this.tex(); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, scene.text.canvas); gl.generateMipmap(gl.TEXTURE_2D);
       U.own.push([null, null, U.sheet]); scene.text.canvas = null; yield 'wait';
     }
