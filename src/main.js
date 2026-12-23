@@ -1,5 +1,4 @@
 import './style.css';
-import { Stage, GROW, BLOOM, IDLE } from './engine/stage.js';
 import { Show } from './render/show.js';
 import { CodePanel } from './ui/codepanel.js';
 import { flowerMark } from './ui/mark.js';
@@ -46,29 +45,10 @@ function onChange(i, mod, soon) {
   if (on) picker.scrollTo({ left: on.offsetLeft - (picker.clientWidth - on.offsetWidth) / 2, behavior: still ? 'auto' : 'smooth' });
 }
 
-// flowers that are not on the new renderer yet still use the first one
-const oldCanvases = [document.getElementById('gl'), document.getElementById('fx')];
-let old = null, oldSize = null;
-const legacy = {
-  show(on) { oldCanvases.forEach((c) => (c.style.visibility = on ? '' : 'hidden')); },
-  load(i) {
-    if (!old) { old = new Stage(...oldCanvases, flowers); old.auto = false; }
-    old.mod = flowers[i];
-    old.resize(...oldSize);
-    old.load(i);
-    old.time = 3;
-  },
-  frame(dt, elapsed, total) {
-    const end = GROW + BLOOM + IDLE, out = elapsed - (total - 1.1);
-    old.elapsed = still ? GROW + BLOOM + 2 : (out > 0 ? end + Math.min(out, 1.05) : Math.min(elapsed, end - 0.1)) - dt;
-    old.frame(still ? 0 : dt);
-  },
-};
-
 const small = () => Math.min(window.innerWidth, window.innerHeight) < 560;
 let stage;
 try {
-  stage = new Show(document.getElementById('flower'), flowers, { onChange, legacy, lite: coarse || small(), still, raw: params.has('raw') });
+  stage = new Show(document.getElementById('flower'), flowers, { onChange, lite: coarse || small(), still, raw: params.has('raw') });
 } catch (err) {
   // no WebGL2: a finished picture of every flower instead of the live one
   console.info('WebGL2 yok, resim gösteriliyor');
@@ -108,9 +88,7 @@ function layout(force) {
   const under = wide ? hero.clientHeight - picker.offsetTop + 10 : 6;
   const over = wide ? 14 : hero.querySelector('.logo').getBoundingClientRect().bottom + 8;
   const rect = [wide ? 0.015 : 0.02, over / h, wide ? panel - 0.015 : 0.98, 1 - under / h];
-  oldSize = [w, h, wide ? [0, panel] : [0, 1], wide ? Math.max(3, Math.min(5, h / 215)) : Math.max(2.4, Math.min(4, h / 165)), small() || coarse ? 1.5 : 2];
   stage.resize(w, h, rect, panel);
-  if (old) old.resize(...oldSize);
   if (paused && stage.U) stage.draw();
 }
 

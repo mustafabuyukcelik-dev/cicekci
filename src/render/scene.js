@@ -106,7 +106,7 @@ export class Builder {
 
   // a stem from the cut end, through the tie, to a head that faces `dir`.
   // Returns the bone that carries the head: it rides the growing tip and sways.
-  stem({ from, tie, to, dir = [0, 1, 0], r = 0.02, r1 = r * 0.8, grow = [0, 1], hold = 0.35, sway = 1, size = 1, spin = 0, bud = [grow[0] + 0.15, grow[1] + 0.1], color = '#4f7a2c', tip = color, tieAt = 0.3, budSize = 0.35, far = false }) {
+  stem({ from, tie, to, dir = [0, 1, 0], r = 0.02, r1 = r * 0.8, grow = [0, 1], hold = 0.35, sway = 1, size = 1, spin = 0, bud = [grow[0] + 0.15, grow[1] + 0.1], color = '#4f7a2c', tip = color, tieAt = 0.3, budSize = 0.35, far = false, seen = 0 }) {
     dir = norm(dir);
     const L = len(sub(to, tie || from));
     const p3 = to, p2 = mad(to, dir, -hold * L), p0 = from;
@@ -118,7 +118,7 @@ export class Builder {
     const p = [p0, p1, p2, p3];
     const swayBone = this.bones.push({ kind: 'sway', pos: to, sway, seed: this.rnd() * 100, rot: ID, scale: 1 }) - 1;
     const head = this.bones.push({ kind: 'head', p, dir, spin, swayBone, grow, bud, budSize, size, seed: this.rnd() * 100 }) - 1;
-    (far ? this.farStems : this.stems).push({ p, r, r1, grow, color, tip, b0: 0, b1: swayBone, seed: this.rnd() });
+    (far ? this.farStems : this.stems).push({ p, r, r1, grow, color, tip, seen, b0: 0, b1: swayBone, seed: this.rnd() });
     return head;
   }
 
@@ -236,6 +236,6 @@ export class Builder {
         }
       }
     }
-    for (const s of this.stems) for (const t of [0, 0.5, 1]) yield bone(s.b0, bezier(s.p, t));
+    for (const s of this.stems) for (const t of [s.seen || 0, 0.5, 1]) yield bone(s.b0, bezier(s.p, t));
   }
 }

@@ -2,13 +2,14 @@
 //   public/icon.svg, favicon.ico, icon-192/512.png, icon-maskable.png,
 //   apple-touch-icon.png and the 1200x630 share image og.png.
 // The share image needs the dev server (npm run dev) for the flower render.
-// usage: node tools/brand.mjs [flower-id]
+// usage: node tools/brand.mjs [left] [middle] [right]   (flower ids)
 import { chromium } from 'playwright-core';
-import { writeFileSync, readFileSync } from 'node:fs';
+import { writeFileSync, readFileSync, mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { flowerMark } from '../src/ui/mark.js';
 
-const flower = process.argv[2] || 'lycoris';
+const flowers = process.argv.length > 4 ? process.argv.slice(2, 5) : ['lycoris', 'tulips', 'sakura'];
+mkdirSync('shots/tmp', { recursive: true });
 const BG = '#0b0710';
 
 // 1) vector icon: rounded dark tile with the glowing mark
@@ -43,14 +44,15 @@ head.writeUInt16LE(1, 10); head.writeUInt16LE(32, 12);
 head.writeUInt32LE(small.length, 14); head.writeUInt32LE(22, 18);
 writeFileSync('public/favicon.ico', Buffer.concat([head, small]));
 
-// 2) share image: a real render of the showcase + the wordmark
-const shot = await browser.newPage({ viewport: { width: 1100, height: 900 } });
-await shot.goto(`http://localhost:5173/?f=${flower}&t=12&hold`);
-await shot.addStyleTag({ content: '.brand,.caption,.hint,.picker,.paused,.code{display:none!important}' });
-await shot.waitForTimeout(3500);
-// the flowers fill the left 60% of the hero on wide screens
-const art = await shot.screenshot({ clip: { x: 0, y: 0, width: 660, height: 900 } });
-await shot.close();
+// 2) share image: three flowers from the workshop page + the wordmark
+const art = await Promise.all(flowers.map(async (f) => {
+  const p = await browser.newPage({ viewport: { width: 760, height: 900 } });
+  await p.goto(`http://localhost:5173/lab.html?f=${f}`);
+  await p.waitForFunction(() => window.isReady, null, { timeout: 20000 });
+  const url = await p.evaluate(() => { window.shot(2.5, 0.1); return document.getElementById('c').toDataURL('image/png'); });
+  await p.close();
+  return url;
+}));
 
 const font = (f) => pathToFileURL(`node_modules/@fontsource/cormorant-garamond/files/cormorant-garamond-${f}.woff2`).href;
 const og = await browser.newPage({ viewport: { width: 1200, height: 630 } });
@@ -60,18 +62,18 @@ const html = `<!doctype html><meta charset="utf-8"><style>
 @font-face{font-family:C;font-weight:600;src:url(${font('latin-600-normal')})}
 @font-face{font-family:C;font-weight:600;src:url(${font('latin-ext-600-normal')});unicode-range:U+0100-024F}
 html,body{margin:0;width:1200px;height:630px;background:${BG};overflow:hidden}
-.art{position:absolute;right:0;top:-110px;width:600px;height:auto;
-  -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 30%);mask-image:linear-gradient(90deg,transparent 0,#000 30%)}
-.lock{position:absolute;left:84px;top:200px;display:flex;align-items:center;gap:26px;color:#fff6f8}
-.mark{width:132px;height:132px;filter:drop-shadow(0 0 18px rgba(243,155,176,.6))}
-.w1{font:italic 500 112px/0.9 C;text-shadow:0 0 40px rgba(243,155,176,.55),0 0 6px rgba(255,255,255,.4)}
-.w2{font:600 34px/1 C;letter-spacing:.52em;color:#e8b866;margin-top:16px;padding-left:6px;text-shadow:0 0 24px rgba(232,184,102,.45)}
-.sub{position:absolute;left:88px;top:430px;font:15px ui-monospace,Consolas,monospace;letter-spacing:.12em;color:#cdbfc7}
+.art{position:absolute;mix-blend-mode:lighten;-webkit-mask-image:radial-gradient(closest-side,#000 62%,transparent);mask-image:radial-gradient(closest-side,#000 62%,transparent)}
+.a0{height:500px;left:470px;top:-40px}.a1{height:680px;left:575px;top:-25px}.a2{height:500px;left:850px;top:150px}
+.lock{position:absolute;left:64px;top:200px;display:flex;align-items:center;gap:26px;color:#fff6f8}
+.mark{width:112px;height:112px;filter:drop-shadow(0 0 18px rgba(243,155,176,.6))}
+.w1{font:italic 500 100px/0.9 C;text-shadow:0 0 40px rgba(243,155,176,.55),0 0 6px rgba(255,255,255,.4)}
+.w2{font:600 30px/1 C;letter-spacing:.52em;color:#e8b866;margin-top:16px;padding-left:6px;text-shadow:0 0 24px rgba(232,184,102,.45)}
+.sub{position:absolute;left:68px;top:430px;font:15px ui-monospace,Consolas,monospace;letter-spacing:.12em;color:#cdbfc7}
 </style>
-<img class="art" src="data:image/png;base64,${art.toString('base64')}">
-<div class="lock"><div class="mark">${flowerMark({ n: 19, size: 132 })}</div>
+${[0, 2, 1].map((k) => `<img class="art a${k}" src="${art[k]}">`).join('')}
+<div class="lock"><div class="mark">${flowerMark({ n: 19, size: 112 })}</div>
 <div><div class="w1">Çiçekçi</div><div class="w2">DÜKKANI</div></div></div>
-<div class="sub">kodla açan çiçekler · nokta nokta</div>`;
+<div class="sub">kodla açan on iki çiçek</div>`;
 writeFileSync('shots/tmp/og.html', html);
 await og.goto(pathToFileURL('shots/tmp/og.html').href);
 await og.evaluate(() => document.fonts.ready);

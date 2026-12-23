@@ -15,8 +15,8 @@ const LEVELS = [
   { scale: 0.66, msaa: 2, shadow: 1024 }, { scale: 0.55, msaa: 2, shadow: 768 }, { scale: 0.45, msaa: 0, shadow: 512 }];
 
 export class Show {
-  constructor(canvas, flowers, { onChange, legacy, lite = false, still = false, raw = false } = {}) {
-    Object.assign(this, { canvas, flowers, onChange, legacy, lite, still, raw });
+  constructor(canvas, flowers, { onChange, lite = false, still = false, raw = false } = {}) {
+    Object.assign(this, { canvas, flowers, onChange, lite, still, raw });
     this.level = lite ? 2 : 0;
     this.index = -1; this.time = 0; this.elapsed = 0; this.auto = !still; this.mix = 1; this.slow = 0; this.age = 0;
     this.built = new Map(); this.jobs = new Map();
@@ -34,7 +34,6 @@ export class Show {
     r.library = library;
     Object.assign(r.q, LEVELS[this.level], this.lite ? { taps: 8, soft: false } : {});
   }
-  isNew(i) { return !!this.flowers[i].skins; }
 
   // rect: where the flower may be, as fractions of the canvas; panel: where the code starts
   resize(w, h, rect, panel, dpr = window.devicePixelRatio || 1) {
@@ -48,7 +47,7 @@ export class Show {
   // ---------------- preparing flowers, a few milliseconds at a time ----------------
   prepare(i) {
     i = (i + this.flowers.length) % this.flowers.length;
-    if (!this.isNew(i) || this.built.has(i) || this.jobs.has(i)) return;
+    if (this.built.has(i) || this.jobs.has(i)) return;
     const { r, lite } = this, mod = this.flowers[i];
     this.jobs.set(i, (function* () {
       // scenes with writing need their font first (but never wait long)
@@ -76,10 +75,10 @@ export class Show {
   warm() {
     const { r } = this;
     if (this.jobs.size || (this.last && !r.ready(this.last))) return;
-    this.warming ??= (function* (near) { for (const f of near) if (f.skins) yield* r.warm(f); })([...this.flowers.slice(this.index), ...this.flowers.slice(0, this.index)]);
+    this.warming ??= (function* (near) { for (const f of near) yield* r.warm(f); })([...this.flowers.slice(this.index), ...this.flowers.slice(0, this.index)]);
     this.last = this.warming.next().value;
   }
-  has(i) { return !this.isNew(i) || (this.built.has(i) && this.built.get(i).ready()); }
+  has(i) { return this.built.has(i) && this.built.get(i).ready(); }
 
   select(i, now = true) {
     i = (i + this.flowers.length) % this.flowers.length;
@@ -90,11 +89,9 @@ export class Show {
   go(i) {
     const was = this.index;
     this.index = i; this.waiting = undefined; this.elapsed = this.still ? TIME.grow + TIME.bloom + 1 : this.resume ?? 0; this.resume = undefined; this.age = 0;
-    if (was >= 0 && this.isNew(was) && this.U && !this.lost) { this.r.keep(); this.mix = 0; } else this.mix = 0;
+    if (was >= 0 && this.U && !this.lost) this.r.keep();
+    this.mix = 0;
     this.U = this.built.get(i) || null;
-    if (!this.isNew(i)) this.legacy?.load(i);
-    this.legacy?.show(!this.isNew(i));
-    this.canvas.style.visibility = this.isNew(i) ? '' : 'hidden';
     this.onChange?.(i, this.flowers[i]);
     // forget flowers that are far away
     for (const [k, U] of this.built) if (this.built.size > (this.lite ? 4 : 7) && k !== i && k !== was) { this.r.dispose(U); this.built.delete(k); }
@@ -118,7 +115,6 @@ export class Show {
     if (this.auto && this.waiting === undefined && this.elapsed > TOTAL) this.select(this.index + 1, false);
     if (this.waiting !== undefined && this.has(this.waiting)) this.go(this.waiting);
     if (this.index < 0) return;
-    if (!this.isNew(this.index)) { this.legacy?.frame(dt, this.elapsed, TOTAL); return; }
     if (this.U) this.draw();
     if (this.mix < 1) this.mix = Math.min(1, this.mix + dt / TIME.change);
     // nothing else to do: have the flower on the other side ready as well

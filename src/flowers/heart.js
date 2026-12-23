@@ -34,7 +34,7 @@ const inside = (y, k) => {
     [...out, [v, x[i + 1]]]), []);
 };
 // a cushion: thick in the middle, thin at the seam
-const thick = (x, y, k) => 0.42 *
+const thick = (x, y, k) => 0.34 *
   sqrt(min(1, min(...EDGE.map(([a, b]) => hypot(a * k - x,
   b * k - y))) / 0.5));
 
@@ -51,7 +51,7 @@ function ribbon(size, long) {
       walked += d; px = x; py = y;
       if (walked < next) continue;
       out.push({ word: 1, to: [x * s, y * s, z], size, tilt: TILT,
-        when: (i / 2400) * 0.82 + 0.03 * k, layer: k });
+        when: (i / 2400) * 0.62 + 0.03 * k, layer: k });
       // lines stand one below the other; where the ribbon runs along the words they follow each other
       const across = Math.abs(dx * sin(TILT) - dy * cos(TILT)) / (d || 1);
       next = walked + min((size * 0.86) / max(across, 0.05),
@@ -64,43 +64,51 @@ function ribbon(size, long) {
 // ── bloom: words of the world fly in and fill the cushion, row by row ──
 const BIG = { y: 0.16, size: 0.36 };
 function cushion(size, words, rnd) {
-  const out = [], K = 0.97, wide = (BIG.size * words[0].long) / 2 + 0.07;
+  const out = [], K = 0.97, wide = (BIG.size * words[0].long) / 2 + 0.08;
   // [which side, how deep, share of the brightness]
   [[1, 1, 1.25], [1, 0.45, 0.66], [-1, 0.35, 0.42],
     [-1, 1, 0.22]].forEach(([side, deep, light], layer) => {
-    let bag = [];
+    // front words keep a clear gap, even when the heart turns a little
+    let bag = []; const gap = layer ? 0.01 : size * 0.6,
+      ink = (w) => size * (words[w].long - 0.24);
     for (let row = 0, y = 1.02 - layer * size * 0.17; y > -1; row++,
       y -= size * 0.69) {
       for (let [x0, x1] of inside(y, K)) {
         const open = layer === 0 && Math.abs(y - BIG.y) < BIG.size *
-          0.44 ? [[x0, -wide], [wide, x1]] : [[x0, x1]];
-        for (let [x, end] of open) while (end - x > size * 1.1) {
-          if (bag.length < 6) bag = [...bag,
-            ...LOVE.map((_, i) => i).sort(() => rnd() - 0.5)];
-          // the longest of the next few words that still fits
-          const room = end - x, fit = bag.slice(0,
-            6).filter((w) => words[w].long * size * 1.07 <= room +
-            size * 0.3);
-          if (!fit.length) { const small = [2, 6, 10,
-            17].filter((w) => words[w].long * size * 1.07 <= room +
-            size * 0.3); if (!small.length || rnd() < 0.4) break;
-            fit.push(small[(rnd() * small.length) | 0]); }
-          const word = fit[0], w = words[word].long * size * 1.07,
-            cx = x + w / 2;
-          const at = bag.indexOf(word); if (at >= 0) bag.splice(at, 1);
-          out.push({ word, to: [cx, y, side * deep * thick(cx, y, K)],
-            size, tilt: 0, light, layer: LAYERS + layer, when: 1.12 +
-            0.5 * rnd() + 0.05 * layer,
-            from: [rnd() * TAU, rnd.range(2.2, 3.6),
-            rnd.range(-1.6, 1.6)], pink: PINKS[(rnd() *
-            PINKS.length) | 0], seed: rnd() * 9 });
-          x += w;
+          0.46 ? [[x0, -wide], [wide, x1]] : [[x0, x1]];
+        for (const [from, to] of open) {
+          const line = []; let room = to - from;
+          while (room > 0) {
+            if (bag.length < 8) bag = [...bag,
+              ...LOVE.map((_, i) => i).sort(() => rnd() - 0.5)];
+            // the next word that fits, else the longest of all that do
+            let word = bag.slice(0, 8).find((w) => ink(w) <= room);
+            if (word === undefined) word = LOVE.map((_, i) => i)
+              .filter((w) => ink(w) <= room && !line.includes(w))
+              .sort((p, q) => ink(q) - ink(p))[0];
+            if (word === undefined) break;
+            const at = bag.indexOf(word); if (at >= 0) bag.splice(at, 1);
+            line.push(word); room -= ink(word) + gap;
+          }
+          // spread the line, so that both ends follow the outline
+          const n = line.length, extra = n > 1 ? (room + gap) / (n - 1) : 0;
+          let x = n > 1 ? from : (from + to - (n ? ink(line[0]) : 0)) / 2;
+          for (const word of line) {
+            const cx = x + ink(word) / 2; x += ink(word) + gap + extra;
+            out.push({ word, to: [cx, y, layer ?
+              side * deep * thick(cx, y, K) : 0.18 + 0.4 * thick(cx, y, K)],
+              size, tilt: 0, light, layer, when: 1.2 +
+              0.5 * rnd() + 0.05 * layer,
+              from: [rnd() * TAU, rnd.range(2.2, 3.6),
+              rnd.range(-1.6, 1.6)], pink: PINKS[(rnd() *
+              PINKS.length) | 0], seed: rnd() * 9 });
+          }
         }
       }
     }
   });
-  out.push({ word: 0, to: [0, BIG.y, 0.62], size: BIG.size, tilt: 0,
-    light: 1, layer: 9, when: 1.62, from: [PI / 2, 2.4, 0],
+  out.push({ word: 0, to: [0, BIG.y, 0.36], size: BIG.size, tilt: 0,
+    light: 1, layer: 9, when: 1.68, from: [PI / 2, 2.4, 0],
     pink: WHITE, seed: 0 });
   return out;
 }
@@ -115,14 +123,14 @@ export function build(b) {
     ...cushion(size, words, b.rnd)];
   b.words({ canvas, words, count: list.length, pose: (put, T, time) => {
     // one slow turn while the ribbon is written; it comes to rest facing you
-    const turn = TAU * smooth(0, 1, min(1, T / 1.3)) + 0.12 *
+    const turn = TAU * smooth(0, 1, min(1, T / 1.16)) + 0.05 *
       sin(time * 0.31) * smooth(1.6, 2.2, T), c = cos(turn), s = sin(turn);
     const beat = (time * 0.85) % 1, pulse = 1 + 0.022 *
       smooth(1.7, 2, T) * (exp(-(((beat - 0.12) / 0.06) ** 2)) + 0.6 *
       exp(-(((beat - 0.34) / 0.07) ** 2)));
-    // the ribbon steps back behind the filled heart
-    const full = smooth(1.25, 1.9, T);
-    const near = mix(0.86, 1, smooth(1, 1.35, T)); // room for the turn
+    // the ribbon fades once the heart has filled
+    const full = smooth(1.4, 1.95, T);
+    const near = 0.88; // room for the turn
     for (const p of list) {
       let [x, y, z] = p.to.map((v) => v * (p.from ? 1 : near)), a,
         glow = 1, color = ROSE;
@@ -137,17 +145,20 @@ export function build(b) {
           (0.86 + 0.14 * sin(time * 0.9 + p.seed * 7)) * (p.word ? 1 : 1.1);
       } else {
         a = smooth(p.when, p.when + 0.07, T); if (a <= 0) continue;
-        x *= 1 + 0.03 * full; y *= 1 + 0.03 * full; z -= 0.45 * full;
         glow = (1 + 1.6 * exp(-(((T - p.when) / 0.05) ** 2))) *
-          mix(1.15, 0.42, full);
+          1.15;
+        a *= 1 - full;
       }
       const X = (x * c + z * s) * pulse, Z = (z * c - x * s) * pulse,
-        shade = p.word ? mix(0.3, 1, smooth(-0.6, 0.45, Z)) : 1;
+        shade = !p.word ? 1 :
+        p.from ? mix(0.3, 1, smooth(-0.6, 0.45, Z)) :
+        mix(0.2, 1, smooth(-0.25, 0.24, Z));
       put(p.word, [X, y * pulse, Z], p.size * (p.word ? 1 : pulse),
-        p.tilt, color.map((v) => v * glow * shade), a, p.from ? 0.95 : 0.5);
+        p.tilt, color.map((v) => v * glow * shade), a, p.from ? 0.95 :
+          0.85);
     }
-  }, points: EDGE.flatMap(([x, y]) => [[x * 1.12 + 0.05,
-    y * 1.05 + 0.02, 0.3], [x * 1.12 + 0.05, y * 1.05 + 0.02, -0.3]]) });
+  }, points: EDGE.flatMap(([x, y]) => [[x * 1.05,
+    y * 1.03, 0.3], [x * 1.05, y * 1.03, -0.3]]) });
 }
 
 export const skins = {};
@@ -168,7 +179,7 @@ vec3 backdrop(vec2 p, vec2 uv){
 export const meta = {
   id: 'heart',
   title: '"I Love You" Kalbi',
-  caption: 'kurdele kurdele "I love you" — dönen 3B bir kalp',
+  caption: 'otuz iki dilde "seni seviyorum" — çarpan 3B bir kalp',
   fonts: ['italic 500 60px "Cormorant Garamond"'],
   pitch: 0.03,
   look: { key: [-0.4, 0.7, 0.6], exposure: 1.0, bloom: 0.16,
