@@ -238,7 +238,7 @@ void main(){
   // filmic curve, half per channel and half on brightness: whites roll off, reds stay red
   float l = max(dot(c, vec3(.25, .6, .15)), 1e-5); vec3 a = film(c), b = c * (film(vec3(l)).x / l);
   c = mix(a, min(b, vec3(1.)), .35);
-  c *= 1. - .9 * smoothstep(uPanel - .1, uPanel - .015, vUV.x); // nothing bright runs under the code
+  c *= 1. - .97 * smoothstep(uPanel - .1, uPanel - .012, vUV.x); // nothing bright runs under the code
   float g = dot(c, vec3(.25, .6, .15)); c = max(mix(vec3(g), c, uSat), 0.);
   c = mix(c * 12.92, 1.055 * pow(max(c, vec3(.0031)), vec3(1. / 2.4)) - .055, step(.0031, c));
   o = vec4(c + (h21(gl_FragCoord.xy + fract(uTime) * 91.) - .5) / 128., 1.);

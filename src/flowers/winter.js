@@ -65,7 +65,7 @@ export function build(b) {
   const ball = b.mesh({ at: globe, nu: 16, nv: 29, keys: 1,
     skin: 'bauble', closed: true });
   for (let i = 0; i < 9; i++) { // snowballs that rolled away
-    const x = -1.0 + 0.25 * i + rnd.sym(0.08), r = rnd.range(0.022, 0.036);
+    const x = -0.82 + 0.23 * i + rnd.sym(0.08), r = rnd.range(0.022, 0.036);
     b.put(ball, { pos: [x, SNOW + r * 0.7, 0.86 + 0.3 * sin(i * 2.3)],
       scale: r, tint: 0, kind: 0,
       appear: [0.3 + 0.03 * i, 0.5 + 0.03 * i], from: -2, to: -1 });
@@ -254,7 +254,7 @@ function wrap(u, v, open, k) {
     tri = 2 * abs(x - Math.floor(x) - 0.5) * 2 - 1;
   if (k === 3) { const r = 0.075 + 0.2 * pow(u, 1.2) *
     mix(0.3, 1, open), d = 1 + 0.16 * tri * (0.4 + 0.6 * u);
-    return [r * d * cos(a), -u * (0.5 + 0.02 * tri), r * d * 0.8 *
+    return [r * d * cos(a), -u * 0.64, r * d * 0.8 *
     sin(a)]; }
   // each front sheet falls away to one side
   const dir = k === 1 ? -1 : 1, slope = k ?
@@ -304,7 +304,7 @@ float relief(vec2 uv, float seed){ return .0016 *
 void skin(inout Surf s){
   float u = s.uv.x, v = abs(s.uv.y), q = s.tint,
     n = noise(vec2(s.uv.y * 11. + s.seed * 40., u * 2.));
-  vec3 c = mix(${rgb('#a9b2c8')}, ${rgb('#e9ebf2')},
+  vec3 c = mix(${rgb('#c2c8d8')}, ${rgb('#fdfdff')},
     smoothstep(.1, .85, u + .15 * (n - .5)));
   // a breath of rose in the heart
   c = mix(c, ${rgb('#c9a9b4')}, .3 * (1. - q) * smoothstep(.9, .2, u));
@@ -338,7 +338,7 @@ float relief(vec2 uv, float seed){ return .003 *
   noise(uv * vec2(9., 26.) + seed * 9.); }
 void skin(inout Surf s){
   float f = frost(s.P), ice = 1. - s.tint;
-  s.col = mix(mix(${rgb('#c4ccdc')}, ${rgb('#eef1f8')}, f),
+  s.col = mix(mix(${rgb('#c4ccdc')}, ${rgb('#dde3ee')}, f),
     ${rgb('#9cc0e4')}, ice * .5); s.trans = ${rgb('#a8c0e0')} * .25;
   s.glow = s.col * warm(s.P, s.N) + vec3(.9, .95, 1.) *
     glitter(s.P * .8, s.V) * 1.2;
@@ -383,7 +383,7 @@ void skin(inout Surf s){
   float ridge = smoothstep(.12 + w, .0, 1. - f),
     valley = smoothstep(.16 + w, .0, f),
     grain = noise(vec2(x * 9., s.uv.x * 60.));
-  vec3 c = mix(${rgb('#a4aabb')}, ${rgb('#e6e9f0')}, .35 + .4 * f +
+  vec3 c = mix(${rgb('#989fb2')}, ${rgb('#d3d8e3')}, .35 + .4 * f +
     .25 * grain);
   if (s.side < 0. && s.kind < 2.5) c *= .8;
   c *= 1. - .45 * valley; c = mix(c, ${rgb('#f2f5fc')}, ridge * .6);
@@ -393,7 +393,7 @@ void skin(inout Surf s){
   s.glow = s.col * warm(s.P, s.N); s.rough = .34; s.spec = 2.2;
   s.sheen = .4; s.wrap = .1; s.rim = .7;
 }`,
-  ribbon: satin('#dfe5f0', '#8f9ab2'),
+  ribbon: satin('#c2cad9', '#6c7690'),
   // clear ice: flat facets, bright edges, a dark blue core with white veils frozen in
   ice: /* glsl */ `
 vec3 room(vec3 r){ // the night, a cold window and the lit snow
@@ -429,13 +429,11 @@ void skin(inout Surf s){
     mix(.32, .62, front) + ${rgb('#bcd8ff')} * crack * .12;
   s.alpha = clamp(mix(.3, .46, front) + .3 *
     smoothstep(.45, .8, veil) + .5 * edge + fres * .5 + .35 * low, 0., .96);
-  // snow drifted against the foot and frozen on
-  float drift = smoothstep(${(SNOW + 0.17).toFixed(2)},
-    ${(SNOW + 0.05).toFixed(2)}, s.P.y + .09 *
+  // the foot melts into the snow around it
+  s.alpha *= smoothstep(${(SNOW + 0.05).toFixed(2)},
+    ${(SNOW + 0.17).toFixed(2)}, s.P.y + .05 *
     (noise(s.P.xz * 14. + s.P.y * 9.) - .5));
-  c = mix(c, ${rgb('#a9b0d2')} * .62, drift);
-  s.alpha = mix(s.alpha, .97, drift);
-  float h = pow(max(dot(N, normalize(V + uKey)), 0.), 90.) * (1. - drift);
+  float h = pow(max(dot(N, normalize(V + uKey)), 0.), 90.);
   s.glow = (c + vec3(1.) * h * 1.2) * mix(.75, 1., front) * s.alpha;
   s.col = vec3(0.); s.spec = 0.; s.rim = 0.; s.wrap = 0.;
 }`,
@@ -448,7 +446,10 @@ void skin(inout Surf s){
     .16 + vec3(fine - .5, 0., .5 - fine) * .12);
   // dark towards the viewer
   float fall = (exp(-sq(d / 1.75)) + .16 * exp(-d * .5)) *
-    mix(.1, .8, smoothstep(1.7, .3, p.y - .3 * p.x));
+    mix(.1, .85, smoothstep(1.7, .3, p.y - .3 * p.x));
+  // and towards the title and the caption
+  vec2 at = gl_FragCoord.xy * uPix;
+  fall *= mix(.12, 1., smoothstep(.13, .36, at.y + .22 * at.x));
   s.col = mix(${rgb('#8f98bc')}, ${rgb('#d4d8ee')}, .35 + .4 * rip +
     .25 * fine) * fall * .85;
   vec2 c = floor(p * 70.); float h = h21(c); vec2 o = fract(p * 70.) - .5;
