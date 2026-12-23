@@ -62,7 +62,9 @@ export class Show {
   }
   work(ms) {
     const end = performance.now() + ms;
-    for (const [i, job] of this.jobs) {
+    // the flower somebody is waiting for goes first, and alone
+    const wanted = this.jobs.get(this.waiting), list = wanted ? [[this.waiting, wanted]] : [...this.jobs];
+    for (const [i, job] of list) {
       while (performance.now() < end) {
         const s = job.next();
         if (s.value === 'wait') return; // shaders still compiling: come back next frame

@@ -283,7 +283,8 @@ vec3 poster(vec2 at, vec2 full){
     float r = .74 * pow(smoothstep(.06, .8, l), .8), d = length(g - c); dotty = max(dotty, smoothstep(r + .5 / pitch, r - .5 / pitch, d) * step(.05, r)); }
   vec2 p = at / uCell; float grain = noise(p * 1.7) * .6 + h21(floor(at)) * .4, worn = fbm(p * .035), k = 0.;
   for (int i = 0; i < 14; i++) { float f = float(i); vec2 o = vec2(h11(f), h11(f + 20.)) * full, d = vec2(cos(h11(f + 40.) * 1.2 + .9), sin(h11(f + 40.) * 1.2 + .9)), q = at - o; // hairline scratches
-    float t = dot(q, d) / full.y, w = abs(dot(q, vec2(-d.y, d.x)) + 3. * uCell * (noise(vec2(t * 9., f)) - .5)); k = max(k, smoothstep(.55 * uCell * .5, .0, w) * smoothstep(.16 + .2 * h11(f + 60.), .0, abs(t)) * step(.45, noise(vec2(t * 90., f * 7.)))); }
+    float t = dot(q, d) / full.y, across = dot(q, vec2(-d.y, d.x)); if (abs(across) > 3. * uCell || abs(t) > .37) continue; // far from this one
+    float w = abs(across + 3. * uCell * (noise(vec2(t * 9., f)) - .5)); k = max(k, smoothstep(.55 * uCell * .5, .0, w) * smoothstep(.16 + .2 * h11(f + 60.), .0, abs(t)) * step(.45, noise(vec2(t * 90., f * 7.)))); }
   vec3 red = ${rgb('#c4122c')}, paper = red * (.42 + .55 * grain) * (.72 + .5 * worn), black = ${rgb('#0c090a')} * (.5 + 1.3 * grain) * (.7 + .6 * worn);
   paper = pow(paper, vec3(.4545)); black = pow(black, vec3(.4545)); red = pow(red * (.86 + .26 * grain), vec3(.4545));
   vec3 c = mix(black, red * 1.04, dotty);
