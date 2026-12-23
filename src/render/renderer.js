@@ -272,8 +272,8 @@ export class Renderer {
     for (const p of progs) { this.use(p); yield; }
     if (U.groups.length) yield* this.bake(U);
     // one invisible draw per material, so the driver builds its pipelines now and not in the first visible frame
-    const sh = this.depthTarget('shadow', this.q.shadow);
     for (const g of U.groups) {
+      const sh = this.depthTarget('shadow', this.q.shadow); // asked for every time: its size may change between two steps
       this.bones(scene.boneData); this.to(this.targets.scene); gl.viewport(0, 0, 1, 1); gl.enable(gl.DEPTH_TEST);
       this.bind(2, sh.tex[0]); gl.bindSampler(2, this.sampCmp); this.bind(4, sh.tex[0]); gl.bindSampler(4, this.sampRaw); if (U.ao) this.bind(5, U.ao);
       this.drawGroup({ ...g, count: 1 }, this.use(g.main()), { uShadow: 2, uShadowZ: 4, uAO: 5, uT: 2.5 });
