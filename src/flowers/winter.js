@@ -64,9 +64,9 @@ export function build(b) {
     to: -1 }));
   const ball = b.mesh({ at: globe, nu: 16, nv: 29, keys: 1,
     skin: 'bauble', closed: true });
-  for (let i = 0; i < 9; i++) { // snowballs that rolled away
-    const x = -0.82 + 0.23 * i + rnd.sym(0.08), r = rnd.range(0.022, 0.036);
-    b.put(ball, { pos: [x, SNOW + r * 0.7, 0.86 + 0.3 * sin(i * 2.3)],
+  for (let i = 0; i < 9; i++) { // snowballs that rolled away, clear of the caption
+    const x = -0.5 + 0.18 * i + rnd.sym(0.08), r = rnd.range(0.022, 0.036);
+    b.put(ball, { pos: [x, SNOW + r * 0.7, 0.78 + 0.2 * sin(i * 2.3)],
       scale: r, tint: 0, kind: 0,
       appear: [0.3 + 0.03 * i, 0.5 + 0.03 * i], from: -2, to: -1 });
   }
