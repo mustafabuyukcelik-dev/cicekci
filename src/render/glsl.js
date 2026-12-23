@@ -286,7 +286,7 @@ vec3 poster(vec2 at, vec2 full){
     float t = dot(q, d) / full.y, w = abs(dot(q, vec2(-d.y, d.x)) + 3. * uCell * (noise(vec2(t * 9., f)) - .5)); k = max(k, smoothstep(.55 * uCell * .5, .0, w) * smoothstep(.16 + .2 * h11(f + 60.), .0, abs(t)) * step(.45, noise(vec2(t * 90., f * 7.)))); }
   vec3 red = ${rgb('#c4122c')}, paper = red * (.42 + .55 * grain) * (.72 + .5 * worn), black = ${rgb('#0c090a')} * (.5 + 1.3 * grain) * (.7 + .6 * worn);
   paper = pow(paper, vec3(.4545)); black = pow(black, vec3(.4545)); red = pow(red * (.86 + .26 * grain), vec3(.4545));
-  vec3 c = mix(black, red * 1.04, dotty * (1. - .5 * smoothstep(.62, .8, worn) * step(.5, grain)));
+  vec3 c = mix(black, red * 1.04, dotty);
   c = mix(c, vec3(.55, .47, .46), k * .5);
   vec2 b = abs(at / full - uPaper.xy) - uPaper.zw; b *= full / uCell; float edge = max(b.x, b.y) + .7 * (noise(p * .5) - .5) + .8 * (grain - .5);
   return mix(c, mix(paper, vec3(.86, .5, .5), k * .55), smoothstep(-.4, .4, edge)); }

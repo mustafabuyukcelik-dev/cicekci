@@ -42,8 +42,8 @@ export function build(b) {
 
   const pads = b.mesh({ at: pad, nu: 12, nv: 61, keys: 3, kinds: 3,
     skin: 'pad', shadow: false, frame: false });
-  [[-1.3, 0.7, 0.42, 0.5], [1.12, 0.95, 0.34, 2.2],
-    [-0.78, 1.45, 0.24, 3.6], [1.75, -0.5, 0.5, 4.4],
+  [[-1.3, 0.7, 0.42, 0.5], [0.7, 1.0, 0.24, 2.2],
+    [-0.78, 1.45, 0.24, 3.6], [1.0, -1.3, 0.3, 4.4],
     [-1.9, -0.9, 0.56, 1.2], [0.62, 1.6, 0.17, 5.3]]
     .forEach(([x, z, scale, turn], i) => b.put(pads,
       { pos: [x, WATER + 0.012, z], turn, scale, kind: i % 3,

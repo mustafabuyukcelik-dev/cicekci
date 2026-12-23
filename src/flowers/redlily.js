@@ -9,7 +9,7 @@ export function build(b) {
     dir: norm([-0.03, 1, 0.42]), size: 1.34, r: 0.04, r1: 0.032,
     hold: 0.34, grow: [0, 0.85], sway: 0.7, color: '#6a8a34',
     tip: '#96a850', budSize: 0.4 });
-  spider(b, near, hero, { count: 8, spin: 0.2, stalk: '#7a9040',
+  spider(b, near, hero, { count: 8, spin: 0.2, stalk: '#ff6a50',
     color: '#8a2028', tip: '#f08878' });
   // the field: rows that shrink with distance (they are blurred and dimmed as one layer)
   for (let row = 0, i = 0; row < 3; row++) for (let k = 0; k < 6 +
@@ -17,9 +17,9 @@ export function build(b) {
     const z = -0.7 - row * 1.5, wide = 1.5 + row * 0.9, n = 5 + row *
       2, x = mix(-wide, wide, (k + 0.3 * (row % 2) + 0.24 *
       hash(i, 1)) / n);
-    const y = -1.06 - 0.1 * hash(i, 2) + row * 0.12 + 0.16 *
+    const y = -1.5 - 0.1 * hash(i, 2) + row * 0.04 + 0.12 *
       Math.abs(x) / wide;
-    const bone = b.stem({ from: [x, -2.6, z], to: [x, y, z],
+    const bone = b.stem({ from: [x, -3, z], to: [x, y, z],
       dir: norm([0.4 * hash(i, 3) - 0.2, 1, 0.35]), size: 0.44 *
       (0.9 + 0.2 * hash(i, 4)), r: 0.02,
       grow: [0.05 * hash(i, 5), 0.8], color: '#3a5020', far: true });
@@ -47,11 +47,13 @@ void skin(inout Surf s){
   s.wrap = .22; s.rim = 1.2;
 }`,
   stem: `void skin(inout Surf s){ float fine = step(vC.w, .012);
-    s.col = s.base; s.glow = s.base * mix(.04, .5, fine);
+    s.col = s.base; // the big stalk is solid ink, all the way up
+    s.glow = mix(${rgb('#ff5a40')} * 1.4, s.base * .5, fine);
     s.trans = s.base * .2; s.rough = .5; }`,
   anther: `void skin(inout Surf s){ s.col = ${rgb('#ffd0a8')};
     s.glow = s.col * .4; }`,
-  ovary: `void skin(inout Surf s){ s.col = ${rgb('#8a9a3a')}; }`,
+  ovary: `void skin(inout Surf s){ s.col = ${rgb('#c84a30')};
+    s.glow = s.col * .5; }`,
 };
 
 export const backdrop = /* glsl */ `
@@ -74,8 +76,8 @@ export const meta = {
       fill: [0.8, 0, 0.6], fillColor: '#c04040', fillPower: 0.15,
     rim: [0.6, 0.4, -0.7], rimColor: '#ff9080', rimPower: 0.8,
       sky: '#a06a68', ground: '#30100c', skyPower: 0.32,
-    exposure: 0.92, ao: 2.8, soft: 0.01, bloom: 0.04, glowFrom: 0.9,
-      thin: 0.4, blur: 0.003, fog: 0.15, print: 1,
+    exposure: 0.92, ao: 2.8, soft: 0.003, bloom: 0.04, glowFrom: 0.9,
+      thin: 0.4, blur: 0.003, fog: 0.12, print: 1,
   },
   glints: 0,
 };

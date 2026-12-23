@@ -36,7 +36,7 @@ export function spider(b, m, bone,
         rot: qMul(qUp(out, R.sym(0.3)),
         qAxis([0, 1, 0], (k / 6) * PI * 2 + R.sym(0.16))),
         kind: (k * 2 + i) % 5, scale: R.range(0.9, 1.1),
-        open: R.range(0.86, 1), curl: R.sym(0.22), twist: R.sym(1.1),
+        open: R.range(0.86, 1), curl: R.sym(0.22), twist: R.sym(0.8),
           width: R.range(0.9, 1.12), tint: R(), from: t0 + 0.02 * k,
           to: t0 + 0.7 + 0.02 * k });
     // stamens: they leave with the floret, sweep outwards and then rise
@@ -86,12 +86,12 @@ export function build(b) {
 }
 
 // ── bloom: a ribbon seven times longer than wide; it rolls back on itself ──
-const ROLL = curve([0, 0.2], [0.2, 0.52], [0.42, 0.98], [0.62, 1.6],
-  [0.8, 2.6], [1, 4.4]);
-const SLIM = curve([0, 0.3], [0.2, 0.7], [0.42, 1], [0.62, 0.84],
-  [0.82, 0.5], [0.94, 0.24], [1, 0.03]);
+const ROLL = curve([0, 0.2], [0.2, 0.5], [0.42, 0.94], [0.62, 1.5],
+  [0.8, 2.25], [1, 3.5]);
+const SLIM = curve([0, 0.28], [0.18, 0.74], [0.36, 1], [0.54, 0.84],
+  [0.72, 0.52], [0.88, 0.22], [1, 0.02]);
 function ribbon(t, v, open, k) {
-  const u = 1 - (1 - t) ** 1.15, long = 0.98, w = 0.066 * SLIM(u) *
+  const u = 1 - (1 - t) ** 1.15, long = 0.98, w = 0.078 * SLIM(u) *
     mix(0.7, 1, open), n = 16, roll = (0.84 + 0.3 * hash(k, 1)) *
     pow(open, 1.2);
   let x = 0.012, y = 0, a = 0;
@@ -122,18 +122,19 @@ void skin(inout Surf s){
     vein = noise(vec2(s.uv.y * 8. + s.seed * 30., u * 4.));
   // the face that ends up outside when the ribbon rolls back
   float inside = step(0., -s.side);
-  vec3 body = mix(${rgb('#4416b0')}, ${rgb('#8450f0')},
-    inside * (.45 + .55 * vein));
-    body = mix(body, ${rgb('#ac8aff')}, .5 * inside *
-    smoothstep(.15, .7, u));
-  body = mix(body, ${rgb('#c060f0')}, .35 * s.tint * smoothstep(.5, .0, u));
-  float keep = pow(ao, 1.9),
-    edge = smoothstep(.7, .93, v + .5 * smoothstep(.93, 1., u)),
-    halo = smoothstep(.3, .95, v);
-  s.col = body * .75;
+  // lavender with soft streaks, a deeper violet star in the throat
+  vec3 body = mix(${rgb('#7a5ae6')}, ${rgb('#a48cf8')},
+    .25 + .35 * inside + .4 * vein);
+  body = mix(body, ${rgb('#8a3cf0')}, .8 * smoothstep(.42, .05, u +
+    .25 * v));
+  // the bright margin is thin and comes and goes along the petal
+  float keep = pow(ao, 1.3), run = noise(vec2(u * 6. + s.seed * 50.,
+    sign(s.uv.y) * 3.)), edge = smoothstep(.8 + .1 * run, .98, v) *
+    smoothstep(.22, .75, run), halo = smoothstep(.3, .95, v);
+  s.col = body * .7;
   s.glow = mix(${rgb('#a890ff')}, ${rgb('#f4eeff')}, edge) *
-    (edge * (.16 + .95 * keep) + halo * halo * .12 * keep);
-  s.glow += body * mix(.07, .42, inside) * keep;
+    (edge * (.2 + .9 * keep) + halo * halo * .06 * keep);
+  s.glow += body * mix(.3, .46, inside) * (.12 + .88 * keep);
   s.trans = ${rgb('#8a5cff')} * .3; s.rough = .42; s.spec = .7;
   s.sheen = .5; s.wrap = .3; s.rim = 1.2;
 }`,
@@ -176,7 +177,7 @@ export const meta = {
       fill: [0.7, 0.1, 0.6], fillColor: '#5a3ae0', fillPower: 0.5,
     rim: [0.5, 0.5, -0.7], rimColor: '#c0a8ff', rimPower: 0.8,
       sky: '#5a48b0', ground: '#1c1050', skyPower: 0.55,
-    exposure: 0.95, ao: 1.9, soft: 0.014, bloom: 0.13, glowFrom: 0.55,
+    exposure: 0.95, ao: 1.5, soft: 0.004, bloom: 0.13, glowFrom: 0.55,
       thin: 0.5, fog: 0.4, blur: 0.01,
   },
   motes: { count: 60, color: '#b8a0ff', size: [1.1, 6], rise: 0.006,

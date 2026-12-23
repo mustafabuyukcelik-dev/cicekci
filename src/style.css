@@ -58,7 +58,7 @@ body { margin: 0; -webkit-tap-highlight-color: transparent; background: var(--bg
   .paused { left: 30%; }
 }
 
-.caption { position: absolute; left: calc(24px + env(safe-area-inset-left)); bottom: 96px; z-index: 3; max-width: 520px; pointer-events: none; }
+.caption { position: absolute; left: calc(24px + env(safe-area-inset-left)); bottom: 110px; z-index: 3; max-width: 520px; pointer-events: none; }
 .caption-title { display: block; font-family: var(--serif); font-size: 34px; color: #fff; text-shadow: 0 2px 20px #000; }
 .caption-sub { display: block; max-width: 270px; margin-top: 4px; font-family: var(--mono); font-size: 12px; line-height: 1.5; color: #ddd2d9; opacity: 0.92; text-shadow: 0 0 6px #000, 0 0 2px #000; }
 
