@@ -220,6 +220,21 @@ void main(){ q = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.; c = i1;
   vec2 e = vec2(i0.z) / uRes, m = i0.xy * .5 + .5; float free = step(.9, min(textureLod(uA, m, 0.).a, min(textureLod(uA, m + e * .5, 0.).a, textureLod(uA, m - e * .5, 0.).a)));
   c.rgb *= uGain * free; gl_Position = vec4(i0.xy + q * i0.z / uRes * 2., 0., 1.); }`;
 
+// words: panes that always face the viewer, so they are never mirrored
+export const VS_WORD = HEAD + `
+layout(location=1) in vec4 i0; layout(location=2) in vec4 i1; layout(location=3) in vec4 i2; layout(location=4) in vec4 i3; // place + height, spot on the sheet, colour, tilt + shadow
+uniform mat4 uVP; uniform vec3 uRight, uUp; uniform float uPanel; out vec2 vUV; out vec4 vC; out float vShadow;
+void main(){ vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1); vUV = i1.xy + vec2(q.x, 1. - q.y) * i1.zw; vC = i2; vShadow = i3.y;
+  vec2 d = (q - .5) * vec2(i3.z, 1.) * i0.w; float c = cos(i3.x), s = sin(i3.x); d = mat2(c, s, -s, c) * d;
+  vec4 m = uVP * vec4(i0.xyz, 1.); vC.a *= 1. - smoothstep(uPanel - .1, uPanel - .02, m.x / m.w * .5 + .5);
+  gl_Position = uVP * vec4(i0.xyz + uRight * d.x + uUp * d.y, 1.); gl_Position.z = 0.; }`;
+export const FS_WORD = HEAD + `
+in vec2 vUV; in vec4 vC; in float vShadow; out vec4 o; uniform sampler2D uA; uniform float uCrisp, uCell;
+void main(){ vec2 t = texture(uA, vUV, -.6).rg; vec3 c = vC.rgb;
+  if (uCrisp > 0.) { c = pow(min(c, vec3(1.)), vec3(.4545)); t.r = clamp(t.r * 1.15, 0., 1.);
+    vec2 g = abs(fract(gl_FragCoord.xy / uCell) - .5); c *= 1. - .1 * smoothstep(.5 - 1.1 / uCell, .5 - .4 / uCell, max(g.x, g.y)); }
+  o = vec4(c * t.r, max(t.r, t.g * vShadow)) * vC.a; }`;
+
 export const FS_DOWN = HEAD + `
 in vec2 vUV; out vec4 o; uniform sampler2D uA; uniform vec2 uPx; uniform float uFirst;
 vec3 s(vec2 d){ vec3 c = texture(uA, vUV + d * uPx).rgb; if (uFirst > 0.) { float l = max(c.r, max(c.g, c.b)); c *= smoothstep(uFirst, uFirst * 2.2, l) / (1. + l * .15); } return min(c, 12.); }
@@ -259,7 +274,7 @@ void main(){
 }`;
 // step 2: every cell is a dim tile of its own colour with a brighter mark on it
 export const FS_MARK = HEAD + COMMON + /* glsl */ `
-in vec2 vUV; out vec4 o; uniform sampler2D uA, uCells, uEdges; uniform vec2 uGrid; uniform float uCell, uTime, uStrength, uScan, uPrint; uniform vec4 uPaper;
+in vec2 vUV; out vec4 o; uniform sampler2D uA, uCells, uEdges; uniform vec2 uGrid; uniform float uCell, uTime, uStrength, uScan, uPrint, uFine; uniform vec4 uPaper;
 // a poster: one ink on crimson paper. The light of the scene becomes the size of the dots
 vec3 poster(vec2 at, vec2 full){
   float pitch = max(uCell * .92, 3.); mat2 T = mat2(.7071, .7071, -.7071, .7071); vec2 g = T * at / pitch, ink = vec2(0.); float dotty = 0.;
@@ -278,6 +293,7 @@ vec3 poster(vec2 at, vec2 full){
 void main(){
   if (uPrint > 0. && texelFetch(uEdges, ivec2(gl_FragCoord.xy / uCell), 0).z > .5) { vec2 full = uGrid * uCell; float u = gl_FragCoord.x / full.x;
     o = vec4(poster(gl_FragCoord.xy, full) * (1. - .93 * smoothstep(uPrint - .035, uPrint + .012, u)), 1.); return; }
+  if (uFine > 0. && texelFetch(uEdges, ivec2(gl_FragCoord.xy / uCell), 0).z > .5) { o = texture(uA, gl_FragCoord.xy / (uGrid * uCell)); return; } // writing stays sharp
   vec2 px = gl_FragCoord.xy / uCell; ivec2 id = ivec2(px); vec2 q = fract(px) - .5;
   vec3 c = texelFetch(uCells, id, 0).rgb; vec3 ed = texelFetch(uEdges, id, 0).xyz; vec2 g = (ed.xy - .5) * 2.;
   float s = length(g), edge = smoothstep(.05, .22, s) * ed.z;

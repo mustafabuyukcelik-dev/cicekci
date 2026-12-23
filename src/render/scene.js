@@ -127,6 +127,9 @@ export class Builder {
     (far ? this.farStems : this.stems).push({ p, r, r1, grow, color, tip, b0: bone, b1: tipBone, seed: this.rnd() });
   }
 
+  // a scene made of writing: pose(put, T, time) places every word anew for each frame
+  words(o) { this.text = o; }
+
   // petals of the same mesh tumbling through the air
   fall(m, { count = 12, scale = 1, kinds = 1, from = 1.4, flat = false }) { this.fallers = { m, count, scale, kinds, from, flat }; }
 
@@ -219,6 +222,7 @@ export class Builder {
 
   // every n-th vertex in full bloom, used to frame the camera
   *points() {
+    if (this.text) yield* this.text.points;
     this.pose(2.6, 0, { still: true });
     const B = this.boneData, bone = (i, p) => add(mul(qRot([B[i * 8], B[i * 8 + 1], B[i * 8 + 2], B[i * 8 + 3]], p), B[i * 8 + 7]), [B[i * 8 + 4], B[i * 8 + 5], B[i * 8 + 6]]);
     for (const m of this.meshes) {

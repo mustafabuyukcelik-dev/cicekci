@@ -55,9 +55,13 @@ export class Renderer {
     gl.bindVertexArray(this.spriteVAO); gl.bindBuffer(gl.ARRAY_BUFFER, this.sprites);
     for (let i = 0; i < 2; i++) { gl.enableVertexAttribArray(i + 1); gl.vertexAttribPointer(i + 1, 4, gl.FLOAT, false, 32, i * 16); gl.vertexAttribDivisor(i + 1, 1); }
     gl.bindVertexArray(null);
+    this.wordBuf = gl.createBuffer(); this.wordVAO = gl.createVertexArray();
+    gl.bindVertexArray(this.wordVAO); gl.bindBuffer(gl.ARRAY_BUFFER, this.wordBuf);
+    for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(i + 1); gl.vertexAttribPointer(i + 1, 4, gl.FLOAT, false, 64, i * 16); gl.vertexAttribDivisor(i + 1, 1); }
+    gl.bindVertexArray(null);
     this.post = {};
     for (const [k, vs, fs] of [['copy', G.VS_FULL, G.FS_COPY], ['far', G.VS_FULL, G.FS_FAR], ['down', G.VS_FULL, G.FS_DOWN], ['up', G.VS_FULL, G.FS_UP], ['grade', G.VS_FULL, G.FS_GRADE],
-      ['cell', G.VS_FULL, G.FS_CELL], ['mark', G.VS_FULL, G.FS_MARK], ['sprite', G.VS_SPRITE, G.FS_SPRITE], ['point', G.VS_POINT, G.FS_SPRITE]]) this.post[k] = this.program(vs, fs);
+      ['cell', G.VS_FULL, G.FS_CELL], ['mark', G.VS_FULL, G.FS_MARK], ['sprite', G.VS_SPRITE, G.FS_SPRITE], ['point', G.VS_POINT, G.FS_SPRITE], ['word', G.VS_WORD, G.FS_WORD]]) this.post[k] = this.program(vs, fs);
   }
 
   buffer(data, target = this.gl.ARRAY_BUFFER) {
@@ -239,6 +243,11 @@ export class Renderer {
     if (scene.stems.length) yield* calm(this, make({ stem: true, count: scene.stems.length, skin: 'stem' }, this.stemUV, this.stemIX, scene.stemData, STEM).main());
     if (scene.farStems.length) make({ stem: true, far: true, shadow: false, ao: false, count: scene.farStems.length, skin: 'stem' }, this.farTube[0], this.farTube[1], scene.farData, STEM);
     yield* calm(this, (U.back = this.program(G.VS_FULL, G.FS_BACK(mod.backdrop))));
+    if (scene.text) { // the sheet with all the words
+      U.sheet = this.tex(gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, scene.text.canvas); gl.generateMipmap(gl.TEXTURE_2D);
+      U.own.push([null, null, U.sheet]); scene.text.canvas = null; yield 'wait';
+    }
     // bounds in full bloom
     let lo = [99, 99, 99], hi = [-99, -99, -99];
     U.points = [];
@@ -260,7 +269,7 @@ export class Renderer {
     const progs = [U.back, ...Object.values(this.post), ...U.groups.flatMap((g) => [g.depth, g.bakeP, g.main()])];
     while (!progs.every((p) => this.ready(p))) yield 'wait';
     for (const p of progs) { this.use(p); yield; }
-    yield* this.bake(U);
+    if (U.groups.length) yield* this.bake(U);
     // one invisible draw per material, so the driver builds its pipelines now and not in the first visible frame
     const sh = this.depthTarget('shadow', this.q.shadow);
     for (const g of U.groups) {
@@ -401,6 +410,22 @@ export class Renderer {
     gl.disable(gl.BLEND);
   }
 
+  // every word where the scene wants it, far ones first
+  words(f) {
+    const gl = this.gl, { text } = f.U.scene, list = [], { x, y, z } = f.cam;
+    text.pose((w, p, size, tilt, c, a, shadow) => { const W = text.words[w]; list.push([dot(p, z), ...p, size, ...W.rect, ...c, a, tilt, shadow, W.long, 0]); }, f.T, f.time);
+    list.sort((a, b) => a[0] - b[0]);
+    const data = (f.U.wordData ??= new Float32Array(text.count * 16)); list.forEach((v, i) => { for (let k = 0; k < 16; k++) data[i * 16 + k] = v[k + 1]; });
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.wordBuf); gl.bufferData(gl.ARRAY_BUFFER, data.subarray(0, list.length * 16), gl.STREAM_DRAW);
+    f.wordCount = list.length; f.axes = { uRight: x, uUp: y };
+  }
+  drawWords(f, crisp) {
+    const gl = this.gl, P = this.use(this.post.word); this.bind(3, f.U.sheet);
+    this.set(P, { uA: 3, uVP: f.cam.vp, ...f.axes, uPanel: f.panel, uCrisp: crisp ? 1 : 0, uCell: this.cell });
+    gl.disable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+    gl.bindVertexArray(this.wordVAO); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, f.wordCount); gl.disable(gl.BLEND);
+  }
+
   // one frame. f: { U, T, time, cam, frame, look, panel, drift, motes, glints, mix, raw }
   draw(f) {
     const gl = this.gl, { U, T, time, cam, look } = f, S = this.targets.scene;
@@ -476,6 +501,7 @@ export class Renderer {
     // under the code panel only the backdrop shows
     if (f.panel < 1) { gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, Math.ceil(f.panel * S.w), S.h); }
     see(); gl.disable(gl.SCISSOR_TEST);
+    if (U.sheet) { this.words(f); this.drawWords(f); }
     gl.bindSampler(2, null); gl.bindSampler(4, null);
     gl.disable(gl.DEPTH_TEST);
     this.drawSprites(f.glints);
@@ -505,14 +531,26 @@ export class Renderer {
     this.to(this.targets.cells);
     P = this.use(this.post.cell); this.bind(3, this.targets.graded.tex[0]); this.bind(4, this.targets.prev.tex[0]);
     this.set(P, { uA: 3, uPrev: 4, uGrid: [this.cols, this.rows], uMix: f.mix }); this.full3();
+    if (U.sheet) { // the words themselves are laid over the finished picture at full resolution
+      this.to(this.targets.graded); P = this.use(this.post.grade); this.bind(3, this.targets.back.tex[0]); this.bind(4, this.levels[0].tex[0]); this.set(P, { uA: 3, uB: 4 }); this.full3();
+      this.bind(3, this.targets.graded.tex[0]);
+    }
     this.to(null);
     if (f.raw) {
       P = this.use(this.post.copy); this.set(P, { uA: 3 }); this.full3();
-      this.points(f, flat); return;
+      this.over(f, flat); return;
     }
     P = this.use(this.post.mark); this.bind(5, this.targets.cells.tex[0]); this.bind(6, this.targets.cells.tex[1]);
-    this.set(P, { uA: 3, uCells: 5, uEdges: 6, uGrid: [this.cols, this.rows], uCell: this.cell, uTime: time, uScan: look.scan ?? 0, uPrint: look.print ? f.panel : 0, uPaper: f.paper || [0.5, 0.5, 0.44, 0.44], uStrength: (look.cells ?? 1) * (this.cell < 5 ? 0.72 : 1) });
+    this.set(P, { uA: 3, uCells: 5, uEdges: 6, uGrid: [this.cols, this.rows], uCell: this.cell, uTime: time, uScan: look.scan ?? 0, uPrint: look.print ? f.panel : 0, uFine: U.sheet ? 1 : 0, uPaper: f.paper || [0.5, 0.5, 0.44, 0.44], uStrength: (look.cells ?? 1) * (this.cell < 5 ? 0.72 : 1) });
     this.full3();
+    this.over(f, flat);
+  }
+  over(f, flat) {
+    if (f.U.sheet) {
+      this.drawWords(f, true);
+      const k = this.canvas.width / flat.w, g = f.glints.map((v, i) => (i % 8 === 2 ? v * k : v));
+      if (g.length) { this.bind(3, flat.tex[0]); this.drawSprites(g, 'point', { uA: 3, uGain: f.mix, uRes: [this.canvas.width, this.canvas.height] }); }
+    }
     this.points(f, flat);
   }
   points(f, flat) {

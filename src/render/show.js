@@ -51,6 +51,9 @@ export class Show {
     if (!this.isNew(i) || this.built.has(i) || this.jobs.has(i)) return;
     const { r, lite } = this, mod = this.flowers[i];
     this.jobs.set(i, (function* () {
+      // scenes with writing need their font first (but never wait long)
+      const until = performance.now() + 1500;
+      for (const f of mod.meta.fonts || []) { document.fonts.load(f); while (!document.fonts.check(f) && performance.now() < until) yield 'wait'; }
       const b = new Builder(mod.meta.seed || 11, lite);
       mod.build(b);
       yield;
