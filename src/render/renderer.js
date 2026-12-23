@@ -445,10 +445,11 @@ export class Renderer {
         if (g.m.glass === 'sheet') { gl.enable(gl.CULL_FACE); for (const f of [gl.FRONT, gl.BACK]) { gl.cullFace(f); paint(g, more); } gl.disable(gl.CULL_FACE); } else if (g.m.water) paint(g, more); else {
           // pane by pane: first its depth alone, so a petal that folds over itself shows one clean surface
           this.sort(g, U.scene.boneData, cam);
-          const { count } = g; g.count = 1;
+          const { count } = g, gem = g.m.glass === 'gem'; g.count = 1;
           for (let i = 0; i < count; i++) {
             gl.bindVertexArray(g.vao); gl.bindBuffer(gl.ARRAY_BUFFER, g.ib);
             for (let a = 0; a < INST / 4; a++) gl.vertexAttribPointer(a + 1, 4, gl.FLOAT, false, INST * 4, i * INST * 4 + a * 16);
+            if (gem) { gl.enable(gl.CULL_FACE); for (const f of [gl.FRONT, gl.BACK]) { gl.cullFace(f); paint(g, more); } gl.disable(gl.CULL_FACE); continue; } // solid glass: its far side first, then the near one
             gl.colorMask(false, false, false, false); gl.depthMask(true); paint(g, more);
             gl.colorMask(true, true, true, true); gl.depthMask(false); paint(g, more);
           }

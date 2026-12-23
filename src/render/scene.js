@@ -128,13 +128,13 @@ export class Builder {
   }
 
   // petals of the same mesh tumbling through the air
-  fall(m, { count = 12, scale = 1, kinds = 1, from = 1.4 }) { this.fallers = { m, count, scale, kinds, from }; }
+  fall(m, { count = 12, scale = 1, kinds = 1, from = 1.4, flat = false }) { this.fallers = { m, count, scale, kinds, from, flat }; }
 
   // generator, so that baking can be spread over many frames
   *finish() {
     if (this.fallers) {
       const { m, count, kinds } = this.fallers;
-      const f = { ...m, list: [], ao: false, shadow: false, share: m, fall: true };
+      const f = { ...m, list: [], ao: false, shadow: false, share: m.list.length ? m : undefined, fall: true };
       this.fallers.first = this.bones.length;
       for (let i = 0; i < count; i++) {
         const bone = this.bones.push({ kind: 'fall', i, seed: this.rnd() * 100, pos: [0, 0, 0], rot: ID, scale: 0 }) - 1;
@@ -200,6 +200,12 @@ export class Builder {
         pos = [x + 0.12 * Math.sin(time * 0.5 + b.i * 2.1), y, z];
         const a = time * mix(0.35, 0.9, r(5)) + b.i, c = time * mix(0.2, 0.6, r(6)) + b.i * 1.7;
         rot = qMul([Math.sin(a / 2), 0, 0, Math.cos(a / 2)], [0, Math.sin(c / 2) * 0.6, Math.sin(c / 2) * 0.8, Math.cos(c / 2)]);
+        if (f.flat) { // snowflakes: everywhere, slowly turning, facing the viewer
+          x = (r(4) * 2 - 1) * frame.w * 0.5; z = Math.abs(x) < frame.w * 0.3 && r(3) > 0.12 ? -1.2 - r(8) : mix(-1.8, 1.4, r(3));
+          pos = [x + 0.1 * Math.sin(time * 0.4 + b.i * 2.1), y, z];
+          rot = qMul([Math.sin(c * 0.5) * 0.35, Math.cos(a * 0.4) * 0.35, 0, 0.87], [0, 0, Math.sin(a * 0.3), Math.cos(a * 0.3)]);
+          const l = Math.hypot(...rot); rot = rot.map((v) => v / l);
+        }
         // they shrink away before they reach the wordmark, the title or the selector
         const h = (y - frame.y) / frame.h + 0.5, w = pos[0] / frame.w + 0.5;
         const free = smooth(0.03, 0.14, h) * smooth(0.98, 0.88, h) * smooth(0, 0.05, w) * smooth(1, 0.95, w);
