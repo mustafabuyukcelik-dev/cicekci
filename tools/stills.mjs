@@ -7,7 +7,7 @@ mkdirSync('public/thumbs', { recursive: true }); mkdirSync('public/stills', { re
 const b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 async function one(id) {
   const p = await b.newPage({ viewport: { width: 1080, height: 1280 } });
-  await p.goto(`http://localhost:5173/lab.html?f=${id}&raw`);
+  await p.goto(`http://localhost:5173/lab.html?f=${id}${id === 'redlily' ? '' : '&raw'}`);
   await p.waitForFunction(() => window.isReady, null, { timeout: 20000 });
   const png = await p.evaluate(() => { window.shot(2.5, 0.1); return document.getElementById('c').toDataURL('image/png'); });
   const save = async (w, h, q, file) => {

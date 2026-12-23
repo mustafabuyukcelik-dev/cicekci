@@ -2,13 +2,13 @@
 //   public/icon.svg, favicon.ico, icon-192/512.png, icon-maskable.png,
 //   apple-touch-icon.png and the 1200x630 share image og.png.
 // The share image needs the dev server (npm run dev) for the flower render.
-// usage: node tools/brand.mjs [left] [middle] [right]   (flower ids)
+// usage: node tools/brand.mjs [left] [right]   (flower ids)
 import { chromium } from 'playwright-core';
 import { writeFileSync, readFileSync, mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { flowerMark } from '../src/ui/mark.js';
 
-const flowers = process.argv.length > 4 ? process.argv.slice(2, 5) : ['lycoris', 'tulips', 'sakura'];
+const flowers = process.argv.length > 3 ? process.argv.slice(2, 4) : ['tulips', 'lycoris'];
 mkdirSync('shots/tmp', { recursive: true });
 const BG = '#0b0710';
 
@@ -44,7 +44,7 @@ head.writeUInt16LE(1, 10); head.writeUInt16LE(32, 12);
 head.writeUInt32LE(small.length, 14); head.writeUInt32LE(22, 18);
 writeFileSync('public/favicon.ico', Buffer.concat([head, small]));
 
-// 2) share image: three flowers from the workshop page + the wordmark
+// 2) share image: two flowers from the workshop page + the wordmark
 const art = await Promise.all(flowers.map(async (f) => {
   const p = await browser.newPage({ viewport: { width: 760, height: 900 } });
   await p.goto(`http://localhost:5173/lab.html?f=${f}`);
@@ -62,15 +62,15 @@ const html = `<!doctype html><meta charset="utf-8"><style>
 @font-face{font-family:C;font-weight:600;src:url(${font('latin-600-normal')})}
 @font-face{font-family:C;font-weight:600;src:url(${font('latin-ext-600-normal')});unicode-range:U+0100-024F}
 html,body{margin:0;width:1200px;height:630px;background:${BG};overflow:hidden}
-.art{position:absolute;mix-blend-mode:lighten;-webkit-mask-image:radial-gradient(closest-side,#000 62%,transparent);mask-image:radial-gradient(closest-side,#000 62%,transparent)}
-.a0{height:500px;left:470px;top:-40px}.a1{height:680px;left:575px;top:-25px}.a2{height:500px;left:850px;top:150px}
+.art{position:absolute;top:0;height:630px;mix-blend-mode:lighten;-webkit-mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent);mask-image:linear-gradient(90deg,transparent,#000 22%,#000 78%,transparent)}
+.a0{left:425px}.a1{left:745px}
 .lock{position:absolute;left:64px;top:200px;display:flex;align-items:center;gap:26px;color:#fff6f8}
 .mark{width:112px;height:112px;filter:drop-shadow(0 0 18px rgba(243,155,176,.6))}
 .w1{font:italic 500 100px/0.9 C;text-shadow:0 0 40px rgba(243,155,176,.55),0 0 6px rgba(255,255,255,.4)}
 .w2{font:600 30px/1 C;letter-spacing:.52em;color:#e8b866;margin-top:16px;padding-left:6px;text-shadow:0 0 24px rgba(232,184,102,.45)}
-.sub{position:absolute;left:68px;top:430px;font:15px ui-monospace,Consolas,monospace;letter-spacing:.12em;color:#cdbfc7}
+.sub{position:absolute;left:68px;top:430px;font:19px ui-monospace,Consolas,monospace;letter-spacing:.12em;color:#cdbfc7}
 </style>
-${[0, 2, 1].map((k) => `<img class="art a${k}" src="${art[k]}">`).join('')}
+${[0, 1].map((k) => `<img class="art a${k}" src="${art[k]}">`).join('')}
 <div class="lock"><div class="mark">${flowerMark({ n: 19, size: 112 })}</div>
 <div><div class="w1">Çiçekçi</div><div class="w2">DÜKKANI</div></div></div>
 <div class="sub">kodla açan on iki çiçek</div>`;

@@ -33,7 +33,7 @@ for (const [w, h] of SIZES) {
       stage: [Math.round(box('.stage').width), Math.round(box('.stage').height)],
       code: Math.round(box('.code').height), codeFont: getComputedStyle(document.querySelector('.code-body')).fontSize,
       pickH: Math.round(box('.pick').height), hero: Math.round(box('#hero').height),
-      canvas: [document.getElementById('gl').width, document.getElementById('gl').height],
+      canvas: [document.getElementById('flower').width, document.getElementById('flower').height],
     };
   });
   // swipe left on the hero -> next flower

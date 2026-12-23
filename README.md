@@ -10,11 +10,13 @@ npm run build    # dist/ klasörüne üretim çıktısı
 ```
 
 - `src/flowers/*.js` — her çiçeğin kendi modülü. Kod panelinde gösterilen metin bu dosyaların kendisidir (`?raw` import).
-- `src/render/` — yeni çizim motoru (WebGL2): `scene.js` yüzey fonksiyonlarını açılma aşamalarıyla ağ örgüsüne çevirir, `renderer.js` yumuşak gölge + ortam ışığı + HDR + karakter hücresi geçişlerini yapar, `show.js` zaman çizelgesi, kamera ve hız ayarıdır, `parts.js` fiyonk, yaprak ve dolgu çiçekleridir. Şu an lale, papatya ve opal bunu kullanır.
-- `src/engine/` — henüz taşınmamış çiçeklerin eski motoru: nokta bulutu kurucu (`kit.js`), CPU hücre rasterlayıcı (`raster.js`), WebGL2 karakter/parlama/tarama çizgisi birleştirici (`gpu.js`), zaman çizelgesi (`stage.js`).
+- `src/render/` — çizim motoru (saf WebGL2, kütüphane yok):
+  - `scene.js` her yaprağı bir yüzey fonksiyonundan, açılma aşamalarıyla birlikte ağ örgüsüne çevirir;
+  - `renderer.js` + `glsl.js` yumuşak gölge, pişirilmiş ortam ışığı, cam ve tül, su yansıması, bulanık uzak katman, HDR ışıma ve karakter hücresi geçişlerini yapar;
+  - `show.js` zaman çizelgesi, kamera, sıradaki çiçeği arka planda hazırlama ve hız ayarıdır;
+  - `parts.js` fiyonk, yaprak ve dolgu çiçekleri; `text.js` yazıdan kurulan sahneler (kalp) içindir.
 - Hata ayıklama: `?f=opal&hold` → belirli çiçekle başlar, otomatik geçişi durdurur; `?raw` → hücre dokusu olmadan ham görüntü; `?still` → hareketsiz.
-- Dev sunucusu açıkken: `tools/shoot.mjs` ekran görüntüsü, `tools/lab.mjs` tek çiçek (`lab.html`), `tools/stills.mjs` seçici küçük resimleri ve WebGL2'siz cihaz resimleri (`public/thumbs`, `public/stills`), `tools/fps.mjs` kare süresi, `tools/check.mjs` davranış denetimleri. Bir çiçek değişince `stills.mjs` yeniden çalıştırılmalı.
-- `node tools/bench.mjs [sütun satır]` — her çiçeğin nokta sayısı ve CPU çizim süresi.
+- Dev sunucusu açıkken: `tools/shoot.mjs` ekran görüntüsü, `tools/lab.mjs` tek çiçek (`lab.html`), `tools/sizes.mjs` on iki çiçek × bütün ekran boyutları (taşma, çakışma, kenar payı), `tools/memory.mjs` otomatik döngüde GPU belleği, `tools/stills.mjs` seçici küçük resimleri ve WebGL2'siz cihaz resimleri (`public/thumbs`, `public/stills`), `tools/fps.mjs` kare süresi, `tools/check.mjs` davranış denetimleri. Bir çiçek değişince `stills.mjs` yeniden çalıştırılmalı.
 
 ## Telefonda
 
@@ -23,7 +25,7 @@ npm run build    # dist/ klasörüne üretim çıktısı
 - 3B sahne en çok 2 piksel oranıyla çizilir; cihaz yavaşsa iç çözünürlük ve gölge kalitesi düşer, hücreler büyümez. Duraklatıldığında veya sekme gizliyken çizim durur.
 - Ana ekrana eklenebilir (manifest + simgeler `public/` içinde).
 - `node tools/mobile.mjs [390x844 …]` — 360x780, 390x844, 430x932 ve 844x390 (veya verilen) boyutlarda ekran görüntüsü + taşma/kaydırma/çakışma/dokunma testleri (`shots/mobil/`).
-- `node tools/brand.mjs [çiçek]` — logo işaretinden (`src/ui/mark.js`) favicon, uygulama simgeleri ve 1200x630 paylaşım görselini (`public/og.png`) yeniden üretir (dev sunucusu açıkken).
+- `node tools/brand.mjs [sol] [sağ]` — logo işaretinden (`src/ui/mark.js`) favicon, uygulama simgeleri ve 1200x630 paylaşım görselini (`public/og.png`) yeniden üretir (dev sunucusu açıkken).
 
 ## Yayınlama (GitHub Pages)
 
