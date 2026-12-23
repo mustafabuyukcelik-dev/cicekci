@@ -144,7 +144,7 @@ window.addEventListener('keydown', (e) => {
 });
 
 // ---------------- render loop ----------------
-let last = performance.now();
+let last = performance.now(), pulsing;
 document.addEventListener('visibilitychange', () => (last = performance.now()));
 
 function loop(now) {
@@ -156,6 +156,9 @@ function loop(now) {
     code.update(still ? 3 : stage.T, PHASES[stage.phase]);
     const bar = picker.children[stage.index]?.querySelector('.bar');
     if (bar) bar.style.width = `${stage.progress * 100}%`;
+    // the chosen thumbnail pulses until its flower is ready
+    const soon = stage.index >= 0 ? picker.children[stage.waiting] : undefined;
+    if (soon !== pulsing) { pulsing?.classList.remove('wait'); soon?.classList.add('wait'); pulsing = soon; }
   }
   requestAnimationFrame(loop);
 }

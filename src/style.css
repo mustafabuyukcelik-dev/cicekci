@@ -76,6 +76,9 @@ body { margin: 0; -webkit-tap-highlight-color: transparent; background: var(--bg
 @media (hover: hover) { .pick:hover { transform: translateY(-2px); opacity: 1; } }
 .pick.on { border-color: var(--pink); box-shadow: 0 0 14px rgba(243, 155, 176, 0.5); opacity: 1; }
 .pick img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.pick.on.wait img { opacity: 0.5; }
+@media (prefers-reduced-motion: no-preference) { .pick.on.wait img { opacity: 1; animation: wait 1.1s ease-in-out infinite; } }
+@keyframes wait { 50% { opacity: 0.3; } }
 .pick .bar { position: absolute; left: 0; bottom: 0; height: 2px; background: var(--pink); width: 0; }
 
 /* code panel: translucent layer on the right on desktop */
